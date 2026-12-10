@@ -1,5 +1,7 @@
 # CONTINUE HERE — NSurvey (Surve) progress report & resume point
 
+> Companion docs: `ACTIVITY_LOG.md` (what was done, by date) and `docs/UX_REVIEW_AND_BRANDING.md` (UI/UX review, naming and brand options).
+
 _Last updated: 10 Dec 2026 (Claude). Read this first, then pick up at **§4 Next steps**._
 
 ## 1. Where things stand
@@ -9,7 +11,7 @@ _Last updated: 10 Dec 2026 (Claude). Read this first, then pick up at **§4 Next
 | Code review and production hardening | ✅ Done. Branch `production-hardening`, PR #1 → `master` (not merged yet) |
 | Vercel hosting | ✅ Project `surve` in team **Glaze Workings** (`prj_oZqu6r2dH4dX69uHHkiL4RUCtJNG`). Live at https://surve-eta.vercel.app, deployed from `production-hardening` |
 | Supabase project | ✅ Created: **nsurvey**, ref `emzxnkvolpbrkumgdyib`, region eu-west-2 (London), org "Nacham Tech Org". URL `https://emzxnkvolpbrkumgdyib.supabase.co` |
-| Database schema | ⚠️ **NOT APPLIED YET.** On 10 Dec the Supabase connector was signed in to the *Skyframe XR* account, which can't see `nsurvey` (permission denied). Reconnect it with the Nacham Tech account, or paste the SQL in the dashboard (see §4.1) |
+| Database schema | ✅ Applied 10 Dec 2026 through the dashboard SQL editor (the project had auto-paused on the free tier and was resumed). 4 tables, RLS on. Note: the Supabase **connector** in Claude is signed in to the Skyframe XR account and can't see this project, so use Claude in Chrome on the dashboard, or reconnect the connector with the Nacham Tech account |
 | Vercel env vars set | ✅ `VITE_SUPABASE_URL`, `SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` (publishable key), `APP_URL`, `LICENSE_PRIVATE_KEY` (sensitive), `VITE_LICENSE_PUBLIC_KEY` |
 | Vercel env vars still missing | ❌ `SUPABASE_SERVICE_ROLE_KEY`, ❌ `PAYSTACK_SECRET_KEY`. The user adds both in the Vercel dashboard. They are secrets, so never ask for them in chat |
 | Paystack webhook | ❌ Not configured yet (see §4.4) |
@@ -54,7 +56,7 @@ At the end of session 1 it returned `supabase:false, paystack:false, license:tru
 
 ## 4. Next steps (do these in order)
 
-1. **Apply the schema.** Run `supabase/migrations/0001_init.sql` on project `emzxnkvolpbrkumgdyib`, either with the Supabase MCP tool `apply_migration` (name `init_nsurvey`; the user must approve the prompt) or by pasting it into the SQL editor. Then run `get_advisors` (security) and fix anything it flags.
+1. ~~**Apply the schema.**~~ Done 10 Dec 2026. Free-tier projects pause after about a week of no use; resume from the dashboard if it happens again. Run `supabase/migrations/0001_init.sql` on project `emzxnkvolpbrkumgdyib`, either with the Supabase MCP tool `apply_migration` (name `init_nsurvey`; the user must approve the prompt) or by pasting it into the SQL editor. Then run `get_advisors` (security) and fix anything it flags.
 2. **The user adds the secrets in Vercel** (Project `surve` → Settings → Environment Variables, Production + Preview):
    - `SUPABASE_SERVICE_ROLE_KEY`: Supabase → Project Settings → API Keys → **secret** key (`sb_secret_…`) or the legacy `service_role` JWT
    - `PAYSTACK_SECRET_KEY`: `sk_test_…` first, `sk_live_…` when going live
