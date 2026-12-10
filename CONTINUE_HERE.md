@@ -2,7 +2,7 @@
 
 > Companion docs: `ACTIVITY_LOG.md` (what was done, by date) and `docs/UX_REVIEW_AND_BRANDING.md` (UI/UX review, naming and brand options).
 
-_Last updated: 10 Dec 2026, session 3 (Claude). Read this first, then pick up at **§4 Next steps**._
+_Last updated: 10 Dec 2026, session 4 (Claude, MCP server). Read this first, then pick up at **§4 Next steps**._
 
 ## 1. Where things stand
 
@@ -85,9 +85,17 @@ At the end of session 1 it returned `supabase:false, paystack:false, license:tru
 - Still to do by hand: CAC business-name search and IPO Nigeria trademark search for "SealedPlan" (both blocked for automated checks). Consider registering sealedplan.com / .ng / .com.ng and the social handles.
 - LS SOL (staff Flutter app, github.com/mendyx2/Land-Survey-Solutions) absorbed as the **Field Calculator** (`src/components/fieldcalc/`, engines in `src/engine/fieldcalc/fieldCalc.ts` and `src/engine/landUnits.ts`). Opened from Tools, the toolbar "Calc" button and the phone Tools grid; not gated. Plot size setting lives in the Units tab (localStorage `nsurvey_plot_size_sqm`). History is per device (`nsurvey_fieldcalc_history_v1`). Tests: `npm test` (Vitest). Plan doc: https://claude.ai/artifact/MwUjFGewU4P8aZrHhe3rMM.
 
+## 3d. Session 4 (10 Dec 2026): MCP server for AI agents and cloud projects
+
+- Endpoint `https://surve-eta.vercel.app/api/mcp`; full notes, tool list and setup in **`docs/MCP.md`**. Branch `claude/project-thread-pocqf9` → PR into `production-hardening`.
+- **Done 10 Dec 2026 (dashboard, via Chrome, with the user's OK):** OAuth Server enabled (authorization path `/oauth/consent`, dynamic client registration on), Site URL set to `https://surve-eta.vercel.app`, and `0002_cloud_projects.sql` applied (table `projects`, RLS on, 4 policies). Agents can sign in once PR #2 is deployed to production.
+- Cloud sync: IndexedDB is still the working copy; projects the user owns are mirrored to `public.projects` when signed in. Conflicts keep both copies. Guest/sample projects never upload.
+- Engine files used by the API must keep `.js` import specifiers (`npx tsc -p api/tsconfig.json` fails if one is missing).
+- The consent page shows whenever `?authorization_id=` is in the URL, so it works at `/oauth/consent` or under `/app/` after the landing-page move; the rewrite for `/oauth/consent` must reach the app's HTML.
+
 ## 5. Known gaps / future work
 
-- **Survey projects are still device-local** (IndexedDB, `src/engine/storage/projectDatabase.ts`). An org's "shared library" doesn't sync between members' devices. Next big feature: a `projects` table with RLS by owner/org, plus sync.
+- Cloud projects (migration 0002 + `cloudSync.ts`) are built but need the migration applied. Sync is last-writer-per-project with conflict copies, not real-time; seals/signatures still live in profile data URLs.
 - Seals, signatures and firm logos are stored as data URLs in Postgres text columns (≤512 KB enforced in the UI). Moving them to Supabase Storage would be better.
 - No auto-renew: plans are one-off payments for 30 or 365 days. Paystack Subscriptions/Plans could add recurring billing, and expiry reminder emails aren't built yet.
 - Prices are NGN only. The USD figures in `shared/pricing.ts` are informational.

@@ -1,7 +1,7 @@
-import { CoordinatePoint, Parcel, ProjectMetadata } from '../types';
-import { computeParcel, computeExtents } from '../cogo';
-import { determineCadastralSheets, CadastralSheetInfo } from '../cadastral/sheetIndex';
-import { getDatumBeltName } from '../datums';
+import { CoordinatePoint, Parcel, ProjectMetadata } from '../types.js';
+import { computeParcel, computeExtents } from '../cogo.js';
+import { determineCadastralSheets, CadastralSheetInfo } from '../cadastral/sheetIndex.js';
+import { getDatumBeltName } from '../datums.js';
 
 /**
  * Generates an AutoCAD Script (.SCR) file that precisely automates the creation of

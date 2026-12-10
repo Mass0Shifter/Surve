@@ -1,4 +1,4 @@
-import { NigerianGridBelt } from './types';
+import { NigerianGridBelt } from './types.js';
 
 export interface Ellipsoid {
   name: string;

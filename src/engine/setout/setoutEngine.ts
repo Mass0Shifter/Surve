@@ -11,7 +11,7 @@
  * SlopeDist:  D_H / cos(VA)
  */
 
-import { decimalToDMS } from '../formats';
+import { decimalToDMS } from '../formats.js';
 
 export interface SetoutStation {
   stationId: string;

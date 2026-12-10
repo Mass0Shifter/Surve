@@ -17,6 +17,7 @@ import {
   Crown
 } from 'lucide-react';
 import { ErrorBoundary } from '../common/ErrorBoundary';
+import { ConnectedAiApps } from './ConnectedAiApps';
 
 interface UserProfileModalProps {
   isOpen: boolean;
@@ -417,6 +418,8 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                 </div>
               </div>
             </div>
+
+            <ConnectedAiApps />
 
             {/* Footer Actions */}
             <div className="profile-modal-footer">
