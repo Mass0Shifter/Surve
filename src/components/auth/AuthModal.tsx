@@ -177,6 +177,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
             </div>
             <div>
               <h2 className="auth-title">SealedPlan Account</h2>
+              <p className="auth-tagline">From field book to sealed plan.</p>
               <p className="auth-subtitle">
                 {tab === 'login' && 'Sign in to access your surveyor profile, organizations, and project cloud.'}
                 {tab === 'register' && 'Register your professional surveyor credentials and workspace.'}

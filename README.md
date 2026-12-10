@@ -1,4 +1,6 @@
-# NSurvey PRO
+# SealedPlan
+
+*From field book to sealed plan.* SealedPlan by Nacham Tech. Plans: Free, Pro and Firm.
 
 Land surveying, COGO, cadastral layout and Title Deed Plan suite (React + Vite + TypeScript), with:
 
