@@ -6072,3 +6072,13 @@ input.auth-input.no-icon,
 .fc-history-head { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; font-size: 13px; }
 .fc-history-head span { color: var(--text-muted); font-size: 11px; }
 .fc-history-body { margin-top: 6px; font-family: var(--font-mono); font-size: 12px; color: var(--text-muted); white-space: pre-wrap; }
+@media (max-width: 767px) {
+  .fc-tabs .cogo-tab-btn { padding: 10px 11px; flex: 0 0 auto; }
+  .fc-table { width: 100%; table-layout: fixed; }
+  .fc-legs th:first-child, .fc-legs td:first-child { width: 30px; }
+  .fc-legs th:last-child, .fc-legs td:last-child { width: 40px; }
+  .fc-table input { min-width: 0; }
+  .fc-scroll .fc-table { table-layout: auto; width: max-content; min-width: 100%; }
+  .fc-actions button { min-height: 40px; }
+  .fc-prefix { max-width: none; flex: 1; }
+}

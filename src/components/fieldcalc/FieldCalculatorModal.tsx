@@ -130,7 +130,7 @@ const TraverseTab: React.FC<{ projectCode: string; onSaveToMap: FieldCalculatorM
         </div>
       )}
 
-      <table className="coord-table fc-table">
+      <table className="coord-table fc-table fc-legs">
         <thead><tr><th>Leg</th><th>Bearing (D M S or decimal)</th><th>Distance (m)</th><th aria-label="Remove leg" /></tr></thead>
         <tbody>
           {legs.map((l, i) => (
