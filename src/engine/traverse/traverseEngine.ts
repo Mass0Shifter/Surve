@@ -1,5 +1,5 @@
-import { CoordinatePoint } from '../types';
-import { dmsToDecimal, decimalToDMS, normalizeBearing } from '../formats';
+import { CoordinatePoint } from '../types.js';
+import { dmsToDecimal, decimalToDMS, normalizeBearing } from '../formats.js';
 
 export type TraverseAdjustmentMethod = 'BOWDITCH' | 'TRANSIT';
 export type SurveyOrder = '1ST_ORDER' | '2ND_ORDER' | '3RD_ORDER';

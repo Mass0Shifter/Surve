@@ -13,6 +13,14 @@
   },
   "rewrites": [
     {
+      "source": "/.well-known/oauth-protected-resource",
+      "destination": "/api/mcp-metadata"
+    },
+    {
+      "source": "/.well-known/oauth-protected-resource/(.*)",
+      "destination": "/api/mcp-metadata"
+    },
+    {
       "source": "/app/((?!assets/).*)",
       "destination": "/app/index.html"
     },

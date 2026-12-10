@@ -14,6 +14,7 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.2",
     "@noble/ed25519": "^3.2.0",
     "@supabase/supabase-js": "^2.119.1",
     "@types/leaflet": "^1.9.22",
@@ -24,7 +25,8 @@
     "leaflet": "^1.9.4",
     "lucide-react": "^0.475.0",
     "react": "^18.3.1",
-    "react-dom": "^18.3.1"
+    "react-dom": "^18.3.1",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@tauri-apps/cli": "^2.11.4",

@@ -1,0 +1,302 @@
+import { randomBytes } from 'node:crypto';
+import { z } from 'zod';
+import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
+import type { McpAuth } from './auth.js';
+import { CoordinatePoint, NigerianGridBelt, Parcel, ProjectMetadata } from '../../../src/engine/types.js';
+import { computeParcel } from '../../../src/engine/cogo.js';
+import type { NSurveyBundle } from '../../../src/engine/storage/nsurvBundle.js';
+
+/**
+ * Tools that work on the user's cloud project library (table public.projects,
+ * migration 0002). All reads and writes run as the caller, so RLS decides what
+ * they can see and change. Writes use the row version for optimistic locking,
+ * so an agent never silently overwrites an edit made in the app a moment ago.
+ */
+
+const pointSchema = z.object({
+  id: z.string().min(1),
+  easting: z.number(),
+  northing: z.number(),
+  elevation: z.number().optional(),
+  code: z.string().optional(),
+  description: z.string().optional(),
+  isControl: z.boolean().optional()
+});
+
+const parcelSchema = z.object({
+  id: z.string().optional().describe('Defaults to the plot number'),
+  plotNumber: z.string().min(1),
+  pointIds: z.array(z.string()).min(3),
+  ownerName: z.string().optional(),
+  blockNumber: z.string().optional()
+});
+
+const metaSchema = z.object({
+  code: z.string().optional(),
+  title: z.string().optional(),
+  location: z.string().optional(),
+  surveyFirm: z.string().optional(),
+  surveyorName: z.string().optional(),
+  surveyorNumber: z.string().optional(),
+  clientName: z.string().optional(),
+  address: z.string().optional(),
+  phone: z.string().optional(),
+  date: z.string().optional(),
+  gridBelt: z.union([z.literal(4.5), z.literal(8.5), z.literal(12.5)]).optional(),
+  scale: z.number().positive().optional()
+});
+
+interface ProjectRow {
+  id: string;
+  owner_user_id: string;
+  organization_id: string | null;
+  title: string;
+  code: string;
+  client_name: string;
+  location: string;
+  points_count: number;
+  parcels_count: number;
+  version: number;
+  updated_at: string;
+  created_at: string;
+  deleted_at: string | null;
+  bundle?: NSurveyBundle;
+}
+
+const SUMMARY = 'id,owner_user_id,organization_id,title,code,client_name,location,points_count,parcels_count,version,updated_at,created_at,deleted_at';
+
+const RO = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false } as const;
+const WRITE = { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false } as const;
+const DESTRUCTIVE = { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false } as const;
+
+function ok(data: unknown, note?: string): CallToolResult {
+  const text = JSON.stringify(data, null, 2);
+  return { content: [{ type: 'text', text: note ? `${note}\n\n${text}` : text }] };
+}
+
+function fail(message: string): CallToolResult {
+  return { isError: true, content: [{ type: 'text', text: message }] };
+}
+
+function safe<A>(fn: (args: A) => Promise<CallToolResult>) {
+  return async (args: A): Promise<CallToolResult> => {
+    try {
+      return await fn(args);
+    } catch (err) {
+      return fail(err instanceof Error ? err.message : 'The request failed.');
+    }
+  };
+}
+
+function missingTable(message: string): boolean {
+  return /relation .*projects.* does not exist|Could not find the table/i.test(message);
+}
+
+function dbError(message: string): Error {
+  if (missingTable(message)) return new Error('Cloud projects are not switched on for this SealedPlan server yet.');
+  return new Error(message);
+}
+
+function summary(r: ProjectRow) {
+  return {
+    id: r.id, title: r.title, code: r.code, client: r.client_name, location: r.location,
+    organizationId: r.organization_id, points: r.points_count, plots: r.parcels_count,
+    version: r.version, updatedAt: r.updated_at
+  };
+}
+
+function emptyMeta(): ProjectMetadata {
+  return {
+    code: '', title: '', location: '', surveyFirm: '', surveyorName: '', surveyorNumber: '',
+    clientName: '', address: '', phone: '', date: new Date().toISOString().slice(0, 10),
+    gridBelt: NigerianGridBelt.MID_BELT, scale: 1000
+  };
+}
+
+function checkRefs(points: CoordinatePoint[], parcels: Parcel[]): void {
+  const ids = new Set(points.map(p => p.id));
+  for (const parcel of parcels) {
+    const missing = parcel.pointIds.filter(id => !ids.has(id));
+    if (missing.length) throw new Error(`Plot ${parcel.plotNumber} uses beacon(s) that are not in the project: ${missing.join(', ')}`);
+  }
+}
+
+export function registerProjectTools(server: McpServer, auth: McpAuth): void {
+  const db = auth.db;
+
+  async function load(id: string): Promise<ProjectRow> {
+    const { data, error } = await db.from('projects').select(`${SUMMARY},bundle`).eq('id', id).maybeSingle();
+    if (error) throw dbError(error.message);
+    if (!data || (data as ProjectRow).deleted_at) throw new Error(`No project with id "${id}" in your library.`);
+    return data as ProjectRow;
+  }
+
+  /** Read-modify-write with the version as a lock; retries once if the app saved in between. */
+  async function mutate(id: string, change: (b: NSurveyBundle) => NSurveyBundle | string): Promise<CallToolResult> {
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const row = await load(id);
+      const next = change(structuredClone(row.bundle!));
+      if (typeof next === 'string') return fail(next);
+      checkRefs(next.points, next.parcels);
+      const { data, error } = await db
+        .from('projects')
+        .update({ bundle: next })
+        .eq('id', id)
+        .eq('version', row.version)
+        .select(SUMMARY)
+        .maybeSingle();
+      if (error) throw dbError(error.message);
+      if (data) return ok(summary(data as ProjectRow), 'Saved. The app picks this up on its next sync.');
+    }
+    return fail('The project changed while saving (probably edited in the app). Read it again and retry.');
+  }
+
+  server.registerTool('list_projects', {
+    title: 'List my projects',
+    description: 'Projects in the user\'s cloud library (their own and their firm\'s), newest first. Projects saved only on a device appear after the app syncs.',
+    inputSchema: {
+      search: z.string().optional().describe('Matches title, job code, client or location'),
+      organizationId: z.string().uuid().optional().describe('Only this firm\'s projects'),
+      limit: z.number().int().min(1).max(200).default(50)
+    },
+    annotations: RO
+  }, safe(async ({ search, organizationId, limit }) => {
+    let q = db.from('projects').select(SUMMARY).is('deleted_at', null).order('updated_at', { ascending: false }).limit(limit);
+    if (organizationId) q = q.eq('organization_id', organizationId);
+    if (search) {
+      const s = search.replace(/[%,()]/g, ' ').trim();
+      q = q.or(`title.ilike.%${s}%,code.ilike.%${s}%,client_name.ilike.%${s}%,location.ilike.%${s}%`);
+    }
+    const { data, error } = await q;
+    if (error) throw dbError(error.message);
+    return ok((data as ProjectRow[]).map(summary));
+  }));
+
+  server.registerTool('get_project', {
+    title: 'Open a project',
+    description: 'A project\'s title-block details, beacons (points) and plots (parcels), with each plot\'s computed area and perimeter.',
+    inputSchema: {
+      projectId: z.string(),
+      includePoints: z.boolean().default(true),
+      includeParcels: z.boolean().default(true)
+    },
+    annotations: RO
+  }, safe(async ({ projectId, includePoints, includeParcels }) => {
+    const row = await load(projectId);
+    const b = row.bundle!;
+    return ok({
+      ...summary(row),
+      project: b.project,
+      points: includePoints ? b.points : undefined,
+      parcels: includeParcels
+        ? b.parcels.map(p => {
+            const r = computeParcel(p, b.points);
+            return { ...p, areaSqm: r ? Math.round(r.areaSquareMeters * 1000) / 1000 : null, perimeter: r ? Math.round(r.perimeter * 1000) / 1000 : null };
+          })
+        : undefined
+    });
+  }));
+
+  server.registerTool('create_project', {
+    title: 'Create a project',
+    description: 'Start a new project in the cloud library, optionally with beacons and plots, personal or under a firm the user belongs to.',
+    inputSchema: {
+      project: metaSchema,
+      points: z.array(pointSchema).default([]),
+      parcels: z.array(parcelSchema).default([]),
+      organizationId: z.string().uuid().optional()
+    },
+    annotations: WRITE
+  }, safe(async ({ project, points, parcels, organizationId }) => {
+    const list = parcels.map(p => ({ ...p, id: p.id || p.plotNumber }));
+    checkRefs(points, list);
+    const meta = { ...emptyMeta(), ...project } as ProjectMetadata;
+    if (!meta.code) meta.code = `JOB-${new Date().getFullYear()}-${randomBytes(2).toString('hex').toUpperCase()}`;
+    const id = `proj_${Date.now()}_${randomBytes(4).toString('hex')}`;
+    const bundle: NSurveyBundle = {
+      format: 'NSURVEY_PROJECT_BUNDLE', version: '1.0.0', exportedAt: Date.now(), app: 'SealedPlan',
+      scope: { ownerUserId: auth.user.id, organizationId },
+      project: meta, points, parcels: list
+    };
+    const { data, error } = await db
+      .from('projects')
+      .insert({ id, owner_user_id: auth.user.id, organization_id: organizationId ?? null, bundle })
+      .select(SUMMARY)
+      .single();
+    if (error) throw dbError(error.message);
+    return ok(summary(data as ProjectRow), 'Project created.');
+  }));
+
+  server.registerTool('update_project_details', {
+    title: 'Update project details',
+    description: 'Change title-block fields (title, job code, client, location, surveyor, grid belt, scale...). Only the fields given change.',
+    inputSchema: { projectId: z.string(), project: metaSchema },
+    annotations: { ...WRITE, idempotentHint: true }
+  }, safe(({ projectId, project }) => mutate(projectId, b => ({ ...b, project: { ...b.project, ...project } as ProjectMetadata }))));
+
+  server.registerTool('upsert_points', {
+    title: 'Add or update beacons',
+    description: 'Add beacons to a project, or replace the coordinates of beacons with the same id.',
+    inputSchema: { projectId: z.string(), points: z.array(pointSchema).min(1).max(20000) },
+    annotations: { ...WRITE, idempotentHint: true }
+  }, safe(({ projectId, points }) => mutate(projectId, b => {
+    const byId = new Map(b.points.map(p => [p.id, p]));
+    for (const p of points) byId.set(p.id, { ...byId.get(p.id), ...p });
+    return { ...b, points: [...byId.values()] };
+  })));
+
+  server.registerTool('delete_points', {
+    title: 'Remove beacons',
+    description: 'Remove beacons from a project. Refused if a plot still uses one of them.',
+    inputSchema: { projectId: z.string(), pointIds: z.array(z.string()).min(1) },
+    annotations: DESTRUCTIVE
+  }, safe(({ projectId, pointIds }) => mutate(projectId, b => {
+    const drop = new Set(pointIds);
+    const inUse = b.parcels.filter(p => p.pointIds.some(id => drop.has(id))).map(p => p.plotNumber);
+    if (inUse.length) return `These beacons are used by plot(s) ${inUse.join(', ')}. Change or remove those plots first.`;
+    return { ...b, points: b.points.filter(p => !drop.has(p.id)) };
+  })));
+
+  server.registerTool('upsert_parcels', {
+    title: 'Add or update plots',
+    description: 'Add plots (beacons in boundary order) to a project, or replace plots with the same plot number.',
+    inputSchema: { projectId: z.string(), parcels: z.array(parcelSchema).min(1).max(5000) },
+    annotations: { ...WRITE, idempotentHint: true }
+  }, safe(({ projectId, parcels }) => mutate(projectId, b => {
+    const byNo = new Map(b.parcels.map(p => [p.plotNumber, p]));
+    for (const p of parcels) {
+      const prev = byNo.get(p.plotNumber);
+      byNo.set(p.plotNumber, { ...prev, ...p, id: p.id || prev?.id || p.plotNumber });
+    }
+    return { ...b, parcels: [...byNo.values()] };
+  })));
+
+  server.registerTool('delete_parcels', {
+    title: 'Remove plots',
+    description: 'Remove plots from a project by plot number. Their beacons stay.',
+    inputSchema: { projectId: z.string(), plotNumbers: z.array(z.string()).min(1) },
+    annotations: DESTRUCTIVE
+  }, safe(({ projectId, plotNumbers }) => mutate(projectId, b => {
+    const drop = new Set(plotNumbers);
+    return { ...b, parcels: b.parcels.filter(p => !drop.has(p.plotNumber)) };
+  })));
+
+  server.registerTool('delete_project', {
+    title: 'Delete a project',
+    description: 'Move a project to the bin (removed from every synced device). Only the owner or a firm admin can. Ask the user to confirm first.',
+    inputSchema: { projectId: z.string() },
+    annotations: DESTRUCTIVE
+  }, safe(async ({ projectId }) => {
+    const row = await load(projectId);
+    const { data, error } = await db
+      .from('projects')
+      .update({ deleted_at: new Date().toISOString() })
+      .eq('id', projectId)
+      .eq('version', row.version)
+      .select('id');
+    if (error) throw dbError(error.message);
+    if (!data?.length) return fail('The project changed or you are not allowed to delete it.');
+    return ok({ id: projectId, deleted: true });
+  }));
+}
