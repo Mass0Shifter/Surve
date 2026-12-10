@@ -9,6 +9,9 @@
 import { UserProfile, LoginCredentials, RegisterCredentials } from './authTypes';
 import { supabase, requireSupabase, friendlyError, isBackendConfigured } from '../../lib/supabase';
 
+/** Where confirmation and password-reset emails send people back to: the workspace, not the landing page. */
+const appUrl = () => `${window.location.origin}/app/`;
+
 const PROFILE_CACHE_KEY = 'nsurvey_profile_cache_v2';
 
 let currentUser: UserProfile | null = readCache();
@@ -197,7 +200,7 @@ export async function registerUser(creds: RegisterCredentials): Promise<UserProf
     email: creds.email.trim().toLowerCase(),
     password: creds.password,
     options: {
-      emailRedirectTo: window.location.origin,
+      emailRedirectTo: appUrl(),
       data: {
         full_name: creds.fullName.trim(),
         title: creds.title || 'Surv.',
@@ -251,7 +254,7 @@ export async function updateUserProfile(updates: Partial<UserProfile>): Promise<
 export async function requestPasswordReset(email: string): Promise<{ success: boolean; message: string }> {
   const sb = requireSupabase();
   const emailNorm = email.trim().toLowerCase();
-  const { error } = await sb.auth.resetPasswordForEmail(emailNorm, { redirectTo: window.location.origin });
+  const { error } = await sb.auth.resetPasswordForEmail(emailNorm, { redirectTo: appUrl() });
   if (error) throw friendlyError(error, 'Could not send the reset email.');
   // Same message whether or not the account exists, to avoid account enumeration.
   return {

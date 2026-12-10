@@ -13,11 +13,24 @@
   },
   "rewrites": [
     {
-      "source": "/((?!api/|assets/).*)",
-      "destination": "/index.html"
+      "source": "/app/((?!assets/).*)",
+      "destination": "/app/index.html"
+    },
+    {
+      "source": "/oauth/consent",
+      "destination": "/app/index.html"
     }
   ],
   "headers": [
+    {
+      "source": "/(llms.txt|robots.txt|sitemap.xml)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=3600"
+        }
+      ]
+    },
     {
       "source": "/assets/(.*)",
       "headers": [
@@ -83,6 +96,15 @@
       ]
     },
     {
+      "source": "/",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "no-cache"
+        }
+      ]
+    },
+    {
       "source": "/index.html",
       "headers": [
         {
@@ -90,6 +112,22 @@
           "value": "no-cache"
         }
       ]
+    },
+    {
+      "source": "/app/((?!assets/).*)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "no-cache"
+        }
+      ]
+    }
+  ],
+  "redirects": [
+    {
+      "source": "/app",
+      "destination": "/app/",
+      "permanent": true
     }
   ]
 }

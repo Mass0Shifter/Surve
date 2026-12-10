@@ -13,7 +13,7 @@ export function serviceWorkerPlugin(): Plugin {
       const files = Object.keys(bundle)
         .filter((f) => !f.endsWith('.map'))
         .map((f) => '/' + f);
-      const staticFiles = ['/', '/manifest.webmanifest', '/icons/icon-192.png', '/icons/icon-512.png', '/icons/icon.svg'];
+      const staticFiles = ['/', '/app/', '/manifest.webmanifest', '/icons/icon-192.png', '/icons/icon-512.png', '/icons/icon.svg'];
       const precache = Array.from(new Set([...staticFiles, ...files]));
       const version = Date.now().toString(36);
       const source = `/* NSurvey service worker — generated at build time */
@@ -34,6 +34,11 @@ self.addEventListener('activate', (event) => {
   );
 });
 
+// The workspace is a single-page app under /app/; everything else is a static page.
+function shellFor(pathname) {
+  return pathname === '/app' || pathname.startsWith('/app/') ? '/app/' : pathname;
+}
+
 self.addEventListener('fetch', (event) => {
   const req = event.request;
   if (req.method !== 'GET') return;
@@ -46,10 +51,10 @@ self.addEventListener('fetch', (event) => {
       fetch(req)
         .then((res) => {
           const copy = res.clone();
-          caches.open(CACHE).then((c) => c.put('/', copy));
+          if (res.ok) caches.open(CACHE).then((c) => c.put(shellFor(url.pathname), copy));
           return res;
         })
-        .catch(() => caches.match('/').then((r) => r || Response.error()))
+        .catch(() => caches.match(shellFor(url.pathname)).then((r) => r || caches.match('/app/')).then((r) => r || Response.error()))
     );
     return;
   }
