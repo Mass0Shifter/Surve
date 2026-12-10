@@ -88,7 +88,7 @@ At the end of session 1 it returned `supabase:false, paystack:false, license:tru
 ## 3d. Session 4 (10 Dec 2026): MCP server for AI agents and cloud projects
 
 - Endpoint `https://surve-eta.vercel.app/api/mcp`; full notes, tool list and setup in **`docs/MCP.md`**. Branch `claude/project-thread-pocqf9` → PR into `production-hardening`.
-- **Still to do by hand (Supabase dashboard, project nsurvey):** enable Authentication → OAuth Server with authorization path `/oauth/consent` and dynamic client registration; run `supabase/migrations/0002_cloud_projects.sql`. Until then the MCP calculation tools work with a normal session token but agents can't sign in, and the app stays local-only.
+- **Done 10 Dec 2026 (dashboard, via Chrome, with the user's OK):** OAuth Server enabled (authorization path `/oauth/consent`, dynamic client registration on), Site URL set to `https://surve-eta.vercel.app`, and `0002_cloud_projects.sql` applied (table `projects`, RLS on, 4 policies). Agents can sign in once PR #2 is deployed to production.
 - Cloud sync: IndexedDB is still the working copy; projects the user owns are mirrored to `public.projects` when signed in. Conflicts keep both copies. Guest/sample projects never upload.
 - Engine files used by the API must keep `.js` import specifiers (`npx tsc -p api/tsconfig.json` fails if one is missing).
 - The consent page shows whenever `?authorization_id=` is in the URL, so it works at `/oauth/consent` or under `/app/` after the landing-page move; the rewrite for `/oauth/consent` must reach the app's HTML.
