@@ -17,6 +17,7 @@ import {
   Crown
 } from 'lucide-react';
 import { ErrorBoundary } from '../common/ErrorBoundary';
+import { ConnectedAiApps } from './ConnectedAiApps';
 
 interface UserProfileModalProps {
   isOpen: boolean;
@@ -62,6 +63,10 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
       alert('Please upload a valid image file (PNG with transparency recommended).');
       return;
     }
+    if (file.size > 512 * 1024) {
+      alert('Image is too large. Please use a file under 512 KB.');
+      return;
+    }
 
     const reader = new FileReader();
     reader.onload = (ev) => {
@@ -76,6 +81,10 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
 
     if (!file.type.startsWith('image/')) {
       alert('Please upload a valid image file (PNG with transparency recommended).');
+      return;
+    }
+    if (file.size > 512 * 1024) {
+      alert('Image is too large. Please use a file under 512 KB.');
       return;
     }
 
@@ -232,7 +241,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                   <input
                     type="text"
                     className="auth-input"
-                    placeholder="e.g. Geotrek Survey & Engineering Services Ltd"
+                    placeholder="e.g. Your Survey & Engineering Ltd"
                     value={companyName}
                     onChange={(e) => setCompanyName(e.target.value)}
                   />
@@ -410,6 +419,8 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
               </div>
             </div>
 
+            <ConnectedAiApps />
+
             {/* Footer Actions */}
             <div className="profile-modal-footer">
               <div className="subscription-footer-info">
@@ -420,7 +431,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                     className="upgrade-link-btn"
                     onClick={() => { onClose(); onOpenSubscription(); }}
                   >
-                    Upgrade to Professional PRO →
+                    Upgrade to Pro →
                   </button>
                 )}
               </div>

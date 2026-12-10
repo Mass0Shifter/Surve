@@ -7,7 +7,8 @@ import { generateAutoCADScript } from '../../engine/exporters/scrExporter';
 import { generateDXF } from '../../engine/exporters/dxfExporter';
 import { exportCoordinatesToCSV, downloadFile } from '../../engine/exporters/csvExporter';
 import { MenuBar } from './MenuBar';
-import { Compass, Settings, Save, Globe, User, LogOut, Crown, ChevronDown, Building2, Plus, FolderKanban } from 'lucide-react';
+import { TIER_LABEL } from '../../../shared/pricing';
+import { Settings, Save, Globe, User, LogOut, Crown, ChevronDown, Building2, Plus, FolderKanban, Menu, X } from 'lucide-react';
 
 interface HeaderProps {
   project: ProjectMetadata;
@@ -118,6 +119,7 @@ export const Header: React.FC<HeaderProps> = ({
   const [showSettingsModal, setShowSettingsModal] = useState(false);
   const [showUserDropdown, setShowUserDropdown] = useState(false);
   const [showWorkspaceDropdown, setShowWorkspaceDropdown] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   const handleExportSCR = () => {
     if (points.length === 0) {
@@ -147,17 +149,33 @@ export const Header: React.FC<HeaderProps> = ({
   };
 
   return (
-    <header className="app-header">
+    <header className={`app-header ${mobileMenuOpen ? 'mobile-menu-open' : ''}`}>
       <div className="header-left">
+        <button
+          className="icon-btn header-hamburger"
+          aria-label={mobileMenuOpen ? 'Close menu' : 'Open menu'}
+          aria-expanded={mobileMenuOpen}
+          onClick={() => setMobileMenuOpen(o => !o)}
+        >
+          {mobileMenuOpen ? <X size={20} /> : <Menu size={20} />}
+        </button>
         <div className="brand-logo">
-          <Compass size={20} className="text-emerald animate-pulse" />
+          <img src="/icons/icon.svg" width={26} height={26} alt="" aria-hidden="true" className="brand-mark" />
           <div className="brand-text">
-            <span className="brand-title">NSurvey</span>
-            <span className="brand-badge">Pro</span>
+            <span className="brand-title">Sealed<span className="brand-title-accent">Plan</span></span>
+            {currentUser && currentUser.subscriptionTier !== 'COMMUNITY' && (
+              <span className="brand-badge">{TIER_LABEL[currentUser.subscriptionTier]}</span>
+            )}
           </div>
         </div>
 
-        {/* Traditional Desktop CAD Application Menu Bar */}
+        {/* Traditional Desktop CAD Application Menu Bar (a slide-down drawer on phones) */}
+        <div
+          className="menubar-host"
+          onClick={(e) => {
+            if ((e.target as HTMLElement).closest('.menu-dropdown-item')) setMobileMenuOpen(false);
+          }}
+        >
         <MenuBar
           onNewProject={onNewProject}
           onOpenProjectLibrary={onOpenProjectLibrary}
@@ -202,6 +220,7 @@ export const Header: React.FC<HeaderProps> = ({
           onRequestUpgrade={onRequestUpgrade}
           onOpenSurvpackImporter={onOpenSurvpackImporter}
         />
+        </div>
       </div>
 
       {/* Center Zone: Project Context & State Telemetry */}

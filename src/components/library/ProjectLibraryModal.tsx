@@ -9,6 +9,7 @@ import {
   exportProjectLibraryPack,
   transferProjectScope
 } from '../../engine/storage/projectDatabase';
+import { syncProjectLibrary } from '../../engine/storage/cloudSync';
 import {
   NSurveyBundle,
   parseNSurvBundle,
@@ -94,6 +95,8 @@ export const ProjectLibraryModal: React.FC<ProjectLibraryModalProps> = ({
   useEffect(() => {
     if (isOpen) {
       refreshList();
+      // Pull changes from the cloud library (other devices, firm members, AI agents).
+      void syncProjectLibrary({ force: true });
     }
   }, [isOpen, currentUser, activeOrg]);
 
@@ -153,7 +156,7 @@ export const ProjectLibraryModal: React.FC<ProjectLibraryModalProps> = ({
         format: 'NSURVEY_PROJECT_BUNDLE',
         version: '1.0.0',
         exportedAt: Date.now(),
-        app: 'NSurvey PRO',
+        app: 'SealedPlan',
         scope: {
           ownerUserId: currentUser?.id || 'guest',
           ownerName: currentUser ? `${currentUser.title || ''} ${currentUser.fullName}`.trim() : 'Guest Surveyor',

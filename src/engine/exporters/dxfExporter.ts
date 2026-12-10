@@ -1,5 +1,5 @@
-import { CoordinatePoint, Parcel, ProjectMetadata } from '../types';
-import { computeParcel } from '../cogo';
+import { CoordinatePoint, Parcel, ProjectMetadata } from '../types.js';
+import { computeParcel } from '../cogo.js';
 
 /**
  * Sanitizes strings for strict AutoCAD DXF R12/2000 ASCII compatibility.
@@ -26,7 +26,7 @@ export function generateDXF(
 
   // DXF HEADER
   lines.push('0', 'SECTION', '2', 'HEADER');
-  lines.push('999', `NSurvey CAD Export - ${sanitizeDxfText(project.code)}: ${sanitizeDxfText(project.title)}`);
+  lines.push('999', `SealedPlan CAD Export - ${sanitizeDxfText(project.code)}: ${sanitizeDxfText(project.title)}`);
   lines.push('9', '$ACADVER', '1', 'AC1009'); // AutoCAD R12 compatible DXF
   lines.push('9', '$INSUNITS', '70', '6'); // 6 = Meters
   lines.push('0', 'ENDSEC');

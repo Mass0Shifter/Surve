@@ -41,6 +41,8 @@ export const CadCanvas: React.FC<CadCanvasProps> = ({
   const [zoom, setZoom] = useState<number>(3.0);
   const [pan, setPan] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
   const [isDragging, setIsDragging] = useState<boolean>(false);
+  /** Set once the user zooms/pans by hand; stops automatic re-fitting on height-only resizes. */
+  const userMovedRef = useRef<boolean>(false);
   const [dragStart, setDragStart] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
 
   // Measurement Tool State
@@ -105,7 +107,13 @@ export const CadCanvas: React.FC<CadCanvasProps> = ({
     const container = containerRef.current;
     if (!container) return;
 
-    const observer = new ResizeObserver(() => {
+    let lastWidth = container.getBoundingClientRect().width;
+    const observer = new ResizeObserver((entries) => {
+      const w = entries[0]?.contentRect.width ?? lastWidth;
+      // Ignore height-only changes (mobile address bar showing/hiding) once the user has
+      // zoomed or panned, so their view is kept.
+      if (Math.abs(w - lastWidth) < 2 && userMovedRef.current) return;
+      lastWidth = w;
       if (points.length > 0) {
         fitExtents();
       }
@@ -661,10 +669,24 @@ export const CadCanvas: React.FC<CadCanvasProps> = ({
     }
 
     if (e.button === 0) {
+      if (handlePrimaryAt(e.clientX, e.clientY, 10)) {
+        setIsDragging(true);
+        setDragStart({ x: e.clientX - pan.x, y: e.clientY - pan.y });
+      }
+    }
+  };
+
+  /**
+   * Handles a primary click/tap at client coordinates. Returns true when the
+   * gesture landed on empty space (so a mouse drag may start panning).
+   * `hitRadius` is larger for touch so beacons are easy to tap.
+   */
+  const handlePrimaryAt = (clientX: number, clientY: number, hitRadius: number): boolean => {
+    {
       const rect = canvasRef.current?.getBoundingClientRect();
-      if (!rect) return;
-      const clickX = e.clientX - rect.left;
-      const clickY = e.clientY - rect.top;
+      if (!rect) return false;
+      const clickX = clientX - rect.left;
+      const clickY = clientY - rect.top;
       const world = screenToWorld(clickX, clickY);
 
       // A. Measurement Tool Click Handling
@@ -680,12 +702,12 @@ export const CadCanvas: React.FC<CadCanvasProps> = ({
           // Set second point & lock measurement
           setMeasureEnd(targetPt);
         }
-        return;
+        return false;
       }
 
       if (activeTool === 'add_beacon') {
         onAddPointAtCoord(world.easting, world.northing);
-        return;
+        return false;
       }
 
       // Check point selection
@@ -693,7 +715,7 @@ export const CadCanvas: React.FC<CadCanvasProps> = ({
       for (const p of points) {
         const scr = worldToScreen(p.easting, p.northing);
         const dist = Math.hypot(scr.x - clickX, scr.y - clickY);
-        if (dist <= 10) {
+        if (dist <= hitRadius) {
           clickedPointId = p.id;
           break;
         }
@@ -701,7 +723,7 @@ export const CadCanvas: React.FC<CadCanvasProps> = ({
 
       if (clickedPointId) {
         onSelectPoint(clickedPointId);
-        return;
+        return false;
       }
 
       // Check parcel selection
@@ -713,7 +735,7 @@ export const CadCanvas: React.FC<CadCanvasProps> = ({
         const centN = comp.vertices.reduce((s, v) => s + v.northing, 0) / comp.vertices.length;
         const scr = worldToScreen(centE, centN);
         const dist = Math.hypot(scr.x - clickX, scr.y - clickY);
-        if (dist <= 30) {
+        if (dist <= hitRadius * 3) {
           clickedParcelId = parcel.id;
           break;
         }
@@ -723,11 +745,114 @@ export const CadCanvas: React.FC<CadCanvasProps> = ({
       if (!clickedParcelId) {
         onSelectPoint(null);
       }
-
-      setIsDragging(true);
-      setDragStart({ x: e.clientX - pan.x, y: e.clientY - pan.y });
+      return true;
     }
   };
+
+  // ─── Touch gestures: one-finger pan, two-finger pinch-zoom, tap to select ───
+  const viewRef = useRef({ zoom, pan });
+  viewRef.current = { zoom, pan };
+  const tapRef = useRef(handlePrimaryAt);
+  tapRef.current = handlePrimaryAt;
+  const cursorRef = useRef(onCursorMove);
+  cursorRef.current = onCursorMove;
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+
+    type Gesture =
+      | { kind: 'none' }
+      | { kind: 'one'; startX: number; startY: number; panX: number; panY: number; moved: boolean; t: number }
+      | { kind: 'two'; dist: number; midX: number; midY: number; zoom: number; panX: number; panY: number };
+    let g: Gesture = { kind: 'none' };
+
+    const local = (t: Touch) => {
+      const r = canvas.getBoundingClientRect();
+      return { x: t.clientX - r.left, y: t.clientY - r.top };
+    };
+
+    const startTwo = (a: Touch, b: Touch) => {
+      const pa = local(a), pb = local(b);
+      g = {
+        kind: 'two',
+        dist: Math.max(1, Math.hypot(pa.x - pb.x, pa.y - pb.y)),
+        midX: (pa.x + pb.x) / 2,
+        midY: (pa.y + pb.y) / 2,
+        zoom: viewRef.current.zoom,
+        panX: viewRef.current.pan.x,
+        panY: viewRef.current.pan.y
+      };
+    };
+
+    const onStart = (e: TouchEvent) => {
+      e.preventDefault(); // stop page scroll/zoom and synthetic mouse events
+      if (e.touches.length >= 2) {
+        startTwo(e.touches[0], e.touches[1]);
+      } else if (e.touches.length === 1) {
+        const t = e.touches[0];
+        g = { kind: 'one', startX: t.clientX, startY: t.clientY, panX: viewRef.current.pan.x, panY: viewRef.current.pan.y, moved: false, t: Date.now() };
+      }
+    };
+
+    const onMove = (e: TouchEvent) => {
+      e.preventDefault();
+      if (g.kind === 'one' && e.touches.length === 1) {
+        const t = e.touches[0];
+        const dx = t.clientX - g.startX;
+        const dy = t.clientY - g.startY;
+        if (!g.moved && Math.hypot(dx, dy) < 8) return;
+        g.moved = true;
+        userMovedRef.current = true;
+        setPan({ x: g.panX + dx, y: g.panY + dy });
+      } else if (g.kind === 'two' && e.touches.length >= 2) {
+        const pa = local(e.touches[0]), pb = local(e.touches[1]);
+        const dist = Math.max(1, Math.hypot(pa.x - pb.x, pa.y - pb.y));
+        const midX = (pa.x + pb.x) / 2;
+        const midY = (pa.y + pb.y) / 2;
+        userMovedRef.current = true;
+        const newZoom = Math.max(0.1, Math.min(30, g.zoom * (dist / g.dist)));
+        // World point that was under the starting midpoint stays under the fingers.
+        const worldE = (g.midX - g.panX) / g.zoom;
+        const worldN = (g.panY - g.midY) / g.zoom;
+        setZoom(newZoom);
+        setPan({ x: midX - worldE * newZoom, y: midY + worldN * newZoom });
+      }
+    };
+
+    const onEnd = (e: TouchEvent) => {
+      e.preventDefault();
+      if (g.kind === 'one' && !g.moved && e.touches.length === 0 && Date.now() - g.t < 600) {
+        const t = e.changedTouches[0];
+        if (t) {
+          tapRef.current(t.clientX, t.clientY, 22);
+          const p = local(t);
+          const { zoom: z, pan: pn } = viewRef.current;
+          cursorRef.current((p.x - pn.x) / z, (pn.y - p.y) / z);
+        }
+      }
+      if (e.touches.length >= 2) {
+        startTwo(e.touches[0], e.touches[1]);
+      } else if (e.touches.length === 1) {
+        // Lifting one finger of a pinch: continue as a pan without jumping.
+        const t = e.touches[0];
+        g = { kind: 'one', startX: t.clientX, startY: t.clientY, panX: viewRef.current.pan.x, panY: viewRef.current.pan.y, moved: true, t: 0 };
+      } else {
+        g = { kind: 'none' };
+      }
+    };
+
+    canvas.addEventListener('touchstart', onStart, { passive: false });
+    canvas.addEventListener('touchmove', onMove, { passive: false });
+    canvas.addEventListener('touchend', onEnd, { passive: false });
+    canvas.addEventListener('touchcancel', onEnd, { passive: false });
+    return () => {
+      canvas.removeEventListener('touchstart', onStart);
+      canvas.removeEventListener('touchmove', onMove);
+      canvas.removeEventListener('touchend', onEnd);
+      canvas.removeEventListener('touchcancel', onEnd);
+    };
+  }, []);
 
   const handleMouseMove = (e: React.MouseEvent<HTMLCanvasElement>) => {
     const rect = canvasRef.current?.getBoundingClientRect();
@@ -743,6 +868,7 @@ export const CadCanvas: React.FC<CadCanvasProps> = ({
     }
 
     if (isDragging) {
+      userMovedRef.current = true;
       setPan({
         x: e.clientX - dragStart.x,
         y: e.clientY - dragStart.y
@@ -761,6 +887,7 @@ export const CadCanvas: React.FC<CadCanvasProps> = ({
 
     const mouseX = e.clientX - rect.left;
     const mouseY = e.clientY - rect.top;
+    userMovedRef.current = true;
     const zoomFactor = e.deltaY < 0 ? 1.15 : 0.85;
     const newZoom = Math.max(0.1, Math.min(30, zoom * zoomFactor));
 
@@ -807,14 +934,17 @@ export const CadCanvas: React.FC<CadCanvasProps> = ({
         <button
           className="cad-ctrl-btn"
           title="Zoom Extents (Fit All)"
-          onClick={fitExtents}
+          aria-label="Zoom to fit all"
+          onClick={() => { userMovedRef.current = false; fitExtents(); }}
         >
           <Maximize2 size={16} />
         </button>
         <button
           className="cad-ctrl-btn"
           title="Zoom In"
+          aria-label="Zoom in"
           onClick={() => {
+            userMovedRef.current = true;
             if (!canvasRef.current) return;
             const rect = canvasRef.current.getBoundingClientRect();
             const cx = rect.width / 2;
@@ -830,7 +960,9 @@ export const CadCanvas: React.FC<CadCanvasProps> = ({
         <button
           className="cad-ctrl-btn"
           title="Zoom Out"
+          aria-label="Zoom out"
           onClick={() => {
+            userMovedRef.current = true;
             if (!canvasRef.current) return;
             const rect = canvasRef.current.getBoundingClientRect();
             const cx = rect.width / 2;

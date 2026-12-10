@@ -1,6 +1,6 @@
 import React from 'react';
 import { FeatureId, getFeatureDefinition } from '../../engine/subscription/featureGating';
-import { Crown, Sparkles, CheckCircle2, Lock, ArrowRight, ShieldCheck } from 'lucide-react';
+import { Crown, CheckCircle2, Lock, ArrowRight, ShieldCheck } from 'lucide-react';
 import { ErrorBoundary } from '../common/ErrorBoundary';
 
 interface UpgradePromptModalProps {
@@ -79,7 +79,7 @@ export const UpgradePromptModal: React.FC<UpgradePromptModalProps> = ({
                     border: isEnterpriseOnly ? '1px solid rgba(245, 158, 11, 0.4)' : '1px solid rgba(16, 185, 129, 0.4)'
                   }}
                 >
-                  {isEnterpriseOnly ? 'ENTERPRISE TIER REQUIRED' : 'PROFESSIONAL TIER REQUIRED'}
+                  {isEnterpriseOnly ? 'FIRM PLAN REQUIRED' : 'PRO PLAN REQUIRED'}
                 </span>
                 <h3 style={{ fontSize: '17px', fontWeight: 700, color: '#f8fafc', margin: '4px 0 0' }}>
                   {def.name}
@@ -117,23 +117,9 @@ export const UpgradePromptModal: React.FC<UpgradePromptModalProps> = ({
             ))}
           </div>
 
-          {/* Sandboxed Simulation Note */}
-          <div
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: '8px',
-              fontSize: '11px',
-              color: '#38bdf8',
-              background: 'rgba(6, 182, 212, 0.08)',
-              padding: '8px 12px',
-              borderRadius: '6px',
-              border: '1px solid rgba(6, 182, 212, 0.2)'
-            }}
-          >
-            <Sparkles size={14} />
-            <span>Sandbox Mode Active: You can upgrade instantly with test credentials in the Subscription Studio!</span>
-          </div>
+          <p style={{ fontSize: '11px', color: 'var(--text-dim)', margin: 0 }}>
+            Pay securely with Paystack (card, bank transfer or USSD). Your plan activates as soon as the payment is confirmed.
+          </p>
 
           {/* Actions */}
           <div style={{ display: 'flex', gap: '10px', marginTop: '6px' }}>
@@ -143,7 +129,7 @@ export const UpgradePromptModal: React.FC<UpgradePromptModalProps> = ({
               style={{ flex: 1, justifyContent: 'center' }}
               onClick={onClose}
             >
-              <span>Continue on Community</span>
+              <span>Continue on Free</span>
             </button>
             <button
               type="button"

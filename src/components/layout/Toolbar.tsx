@@ -59,7 +59,7 @@ export const Toolbar: React.FC<ToolbarProps> = ({
       {/* Left: Workbench & In-Canvas Drawing Tools */}
       <div className="toolbar-left-tools">
         {/* Workbench Panel Toggles */}
-        <div className="tool-group">
+        <div className="tool-group tg-panels">
           <button
             className={`tool-btn ${isLeftVisible ? 'active' : ''}`}
             title={isLeftVisible ? 'Hide Coordinates Panel' : 'Show Coordinates Panel'}
@@ -89,7 +89,7 @@ export const Toolbar: React.FC<ToolbarProps> = ({
         <div className="tool-divider" />
 
         {/* Undo & Redo Group */}
-        <div className="tool-group">
+        <div className="tool-group tg-history">
           <button
             className="tool-btn"
             title="Undo (Ctrl+Z)"
@@ -123,7 +123,7 @@ export const Toolbar: React.FC<ToolbarProps> = ({
         <div className="tool-divider" />
 
         {/* CAD Navigation, Pointing, and Measurement Tools */}
-        <div className="tool-group">
+        <div className="tool-group tg-tools">
           {tools.map(t => {
             const isActive = activeTool === t.id;
             return (
@@ -131,6 +131,8 @@ export const Toolbar: React.FC<ToolbarProps> = ({
                 key={t.id}
                 className={`tool-btn ${isActive ? 'active' : ''}`}
                 title={t.label}
+                aria-label={t.label}
+                aria-pressed={isActive}
                 onClick={() => onSelectTool(t.id)}
               >
                 {t.icon}
@@ -143,14 +145,15 @@ export const Toolbar: React.FC<ToolbarProps> = ({
         <div className="tool-divider" />
 
         {/* COGO & Earth Satellite GIS Shortcuts */}
-        <div className="tool-group">
+        <div className="tool-group tg-shortcuts">
           <button
             className="tool-btn"
-            title="Open COGO Inversing & Forward Calculator"
+            title="Field Calculator: traverse, back-calc, inverse, area, units, angles"
+            aria-label="Open Field Calculator"
             onClick={onOpenCogo}
           >
             <Compass size={15} className="text-emerald" />
-            <span className="tool-btn-label">COGO</span>
+            <span className="tool-btn-label">Calc</span>
           </button>
 
           <button

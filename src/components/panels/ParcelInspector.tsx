@@ -30,6 +30,7 @@ import {
   ParcelCsvParseResult
 } from '../../engine/importer/parcelCsvImporter';
 import { generateParcelsDXF } from '../../engine/exporters/dxfExporter';
+import { formatAreaIn } from '../../engine/landUnits';
 import { generateParcelsSCR } from '../../engine/exporters/scrExporter';
 
 interface ParcelInspectorProps {
@@ -590,7 +591,7 @@ export const ParcelInspector: React.FC<ParcelInspectorProps> = ({
               <div className="stat-val-highlight">
                 {computation.areaSquareMeters.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} m²
               </div>
-              <div className="stat-sub">{computation.areaHectares.toFixed(4)} Hectares</div>
+              <div className="stat-sub">{computation.areaHectares.toFixed(4)} ha · {formatAreaIn(computation.areaSquareMeters, 'acre')} · {formatAreaIn(computation.areaSquareMeters, 'plot')}</div>
             </div>
             <div className="stat-card">
               <div className="stat-label">Perimeter & Closure</div>

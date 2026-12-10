@@ -1,10 +1,15 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
-  <rect width="512" height="512" rx="100" fill="#0f172a"/>
-  <circle cx="256" cy="256" r="180" fill="none" stroke="#10b981" stroke-width="24"/>
-  <circle cx="256" cy="256" r="90" fill="none" stroke="#38bdf8" stroke-width="16"/>
-  <circle cx="256" cy="256" r="24" fill="#10b981"/>
-  <line x1="256" y1="36" x2="256" y2="120" stroke="#10b981" stroke-width="24" stroke-linecap="round"/>
-  <line x1="256" y1="392" x2="256" y2="476" stroke="#10b981" stroke-width="24" stroke-linecap="round"/>
-  <line x1="36" y1="256" x2="120" y2="256" stroke="#10b981" stroke-width="24" stroke-linecap="round"/>
-  <line x1="392" y1="256" x2="476" y2="256" stroke="#10b981" stroke-width="24" stroke-linecap="round"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" rx="112" fill="#0B1120"/>
+  <!-- ground -->
+  <rect x="96" y="396" width="320" height="18" rx="9" fill="#141E33"/>
+  <!-- pillar body: light face + shaded side -->
+  <path d="M166 176 L346 176 L370 400 L142 400 Z" fill="#F8FAFC"/>
+  <path d="M296 176 L346 176 L370 400 L310 400 Z" fill="#CBD5E1"/>
+  <!-- top face -->
+  <ellipse cx="256" cy="176" rx="90" ry="26" fill="#E2E8F0"/>
+  <!-- crosshair on the top face -->
+  <line x1="256" y1="70" x2="256" y2="200" stroke="#10B981" stroke-width="16" stroke-linecap="round"/>
+  <line x1="150" y1="176" x2="362" y2="176" stroke="#10B981" stroke-width="16" stroke-linecap="round"/>
+  <circle cx="256" cy="176" r="30" fill="none" stroke="#10B981" stroke-width="14"/>
+  <circle cx="256" cy="176" r="9" fill="#10B981"/>
 </svg>

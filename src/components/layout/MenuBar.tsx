@@ -179,7 +179,7 @@ export const MenuBar: React.FC<MenuBarProps> = ({
           gap: '3px'
         }}
       >
-        <Lock size={9} /> {def.minTier === 'ENTERPRISE' ? 'ENTERPRISE' : 'PRO'}
+        <Lock size={9} /> {def.minTier === 'ENTERPRISE' ? 'FIRM' : 'PRO'}
       </span>
     );
   };
@@ -257,7 +257,7 @@ export const MenuBar: React.FC<MenuBarProps> = ({
             <div className="menu-dropdown-item" onClick={() => handleAction(onLoadDemo)}>
               <div className="menu-item-left">
                 <RefreshCw size={14} className="text-emerald" />
-                <span>Load Demo Benchmark (CKC Extension)</span>
+                <span>Load Sample Project</span>
               </div>
             </div>
 
@@ -418,7 +418,7 @@ export const MenuBar: React.FC<MenuBarProps> = ({
             <div className="menu-dropdown-item" onClick={() => handleAction(onOpenCogo)}>
               <div className="menu-item-left">
                 <Calculator size={14} className="text-emerald" />
-                <span>COGO Coordinate Geometry &amp; Inversing Studio</span>
+                <span>Field Calculator (traverse, back-calc, area, units)</span>
               </div>
             </div>
 

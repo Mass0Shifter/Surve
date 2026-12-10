@@ -141,7 +141,7 @@ export async function saveProjectFileNative(
       if (dialog && fs) {
         const filePath = await dialog.save({
           filters: [
-            { name: 'NSurvey Project Bundle', extensions: ['nsurv'] },
+            { name: 'SealedPlan Project Bundle', extensions: ['nsurv'] },
             { name: 'All Files', extensions: ['*'] }
           ],
           defaultPath: `${project.code || 'PROJECT'}.nsurv`
@@ -152,7 +152,7 @@ export async function saveProjectFileNative(
             format: 'NSURVEY_PROJECT_BUNDLE',
             version: '1.0.0',
             exportedAt: Date.now(),
-            app: 'NSurvey PRO Geomatics Suite',
+            app: 'SealedPlan',
             project,
             points,
             parcels
