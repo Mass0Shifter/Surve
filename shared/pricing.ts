@@ -8,6 +8,13 @@ export type PaidTier = 'PROFESSIONAL' | 'ENTERPRISE';
 export type Tier = 'COMMUNITY' | PaidTier;
 export type Frequency = 'monthly' | 'annual';
 
+/** Display names for plans. The tier codes stay as they are in the database and Paystack metadata. */
+export const TIER_LABEL: Record<Tier, string> = {
+  COMMUNITY: 'Free',
+  PROFESSIONAL: 'Pro',
+  ENTERPRISE: 'Firm'
+};
+
 export interface TierPricing {
   monthlyNGN: number;
   annualNGN: number;

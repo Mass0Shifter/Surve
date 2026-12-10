@@ -1,12 +1,20 @@
 /* ==========================================================================
-   NSurvey Design System — Modern Geomatics & Cadastral CAD Suite
+   SealedPlan design system (dark CAD look). Brand tokens from docs/UX_REVIEW_AND_BRANDING.md
    ========================================================================== */
 
 :root {
+  /* Brand tokens */
+  --brand-ink: #0b1120;       /* app background, icon tile */
+  --brand-slate: #141e33;     /* panels and cards */
+  --brand-emerald: #10b981;   /* the one primary action per view; logo crosshair */
+  --brand-beacon-red: #ef4444;/* beacons on the map; errors */
+  --brand-datum-cyan: #06b6d4;/* lines, bearings, info */
+  --brand-paper: #f8fafc;     /* text on dark; plan sheet */
+
   /* Color Tokens */
-  --bg-app: #090d16;
+  --bg-app: var(--brand-ink);
   --bg-header: #0f172a;
-  --bg-surface: #141e33;
+  --bg-surface: var(--brand-slate);
   --bg-surface-hover: #1c2a47;
   --bg-card: #162238;
   --bg-input: #0b1324;
@@ -15,20 +23,21 @@
   --border-strong: #334155;
   --border-focus: #10b981;
 
-  --text-main: #f8fafc;
+  --text-main: var(--brand-paper);
   --text-muted: #94a3b8;
   --text-dim: #64748b;
 
-  --emerald: #10b981;
+  --emerald: var(--brand-emerald);
   --emerald-glow: rgba(16, 185, 129, 0.2);
-  --cyan: #06b6d4;
+  --cyan: var(--brand-datum-cyan);
   --cyan-glow: rgba(6, 182, 212, 0.2);
   --amber: #f59e0b;
-  --rose: #ef4444;
+  --rose: var(--brand-beacon-red);
 
   /* Typography */
   --font-ui: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   --font-mono: 'JetBrains Mono', monospace;
+  --font-wordmark: 'Inter Tight', var(--font-ui);
 
   /* Layout Dimensions */
   --header-height: 54px;
@@ -114,16 +123,19 @@ body {
 }
 
 .brand-title {
-  font-size: 17px;
+  font-family: var(--font-wordmark);
+  font-size: 18px;
   font-weight: 700;
-  letter-spacing: -0.5px;
-  background: linear-gradient(135deg, #10b981, #06b6d4);
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
+  letter-spacing: -0.4px;
+  color: var(--brand-paper);
+}
+
+.brand-title-accent {
+  color: var(--brand-emerald);
 }
 
 .brand-badge {
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.5px;

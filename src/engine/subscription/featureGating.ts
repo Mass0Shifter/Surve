@@ -182,7 +182,7 @@ export const FEATURE_REGISTRY: Record<FeatureId, FeatureDefinition> = {
     minTier: 'PROFESSIONAL',
     tagline: 'Create shared cadastral firm workspaces and manage team surveyor seats.',
     benefits: [
-      'Up to 3 Surveyor Seats (Professional) or 20 Seats (Enterprise)',
+      'Up to 3 Surveyor Seats (Pro) or 20 Seats (Firm)',
       'Shared cloud project library and centralized firm coordinate database',
       'Role-based permissions (Director, Surveyor, Drafter, Assistant)'
     ]
@@ -193,7 +193,7 @@ export const FEATURE_REGISTRY: Record<FeatureId, FeatureDefinition> = {
     minTier: 'ENTERPRISE',
     tagline: 'Batch convert legacy SurvPack 3.0 project archives (.SUR, .DAT, .PNT) into modern workspaces.',
     benefits: [
-      'Enterprise batch migration of historical cadastral archives',
+      'Firm batch migration of historical cadastral archives',
       'Automatic coordinate system & Minna Belt projection detection',
       'Consortium shared project repository access'
     ]
@@ -247,9 +247,9 @@ export function effectiveTier(user: UserProfile | null | undefined): Subscriptio
 export function getFeatureDefinition(featureId: FeatureId): FeatureDefinition {
   return FEATURE_REGISTRY[featureId] || {
     id: featureId,
-    name: 'Professional Feature',
+    name: 'Pro Feature',
     minTier: 'PROFESSIONAL',
-    tagline: 'This capability requires a Professional or Enterprise subscription.',
+    tagline: 'This capability requires a Pro or Firm plan.',
     benefits: ['Upgrade your subscription to unlock this feature']
   };
 }

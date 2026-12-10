@@ -114,7 +114,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         setLoginEmail(regEmail.trim());
         return;
       }
-      setSuccessMsg(`Account created. Welcome to NSurvey PRO, ${user.fullName}.`);
+      setSuccessMsg(`Account created. Welcome to SealedPlan, ${user.fullName}.`);
       setTimeout(() => {
         onAuthSuccess(user);
         onClose();
@@ -176,7 +176,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
               <ShieldCheck size={22} className="text-emerald" />
             </div>
             <div>
-              <h2 className="auth-title">NSurvey PRO Account</h2>
+              <h2 className="auth-title">SealedPlan Account</h2>
               <p className="auth-subtitle">
                 {tab === 'login' && 'Sign in to access your surveyor profile, organizations, and project cloud.'}
                 {tab === 'register' && 'Register your professional surveyor credentials and workspace.'}
@@ -412,7 +412,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
               </div>
 
               <button type="submit" className="btn-primary-auth" disabled={loading} style={{ marginTop: '8px' }}>
-                {loading ? 'Creating Account...' : 'Register Professional Account'}
+                {loading ? 'Creating Account...' : 'Create account'}
                 <ArrowRight size={15} />
               </button>
             </form>

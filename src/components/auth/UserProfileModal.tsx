@@ -428,7 +428,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                     className="upgrade-link-btn"
                     onClick={() => { onClose(); onOpenSubscription(); }}
                   >
-                    Upgrade to Professional PRO →
+                    Upgrade to Pro →
                   </button>
                 )}
               </div>

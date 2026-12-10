@@ -25,7 +25,7 @@ export const DesktopTitleBar: React.FC<DesktopTitleBarProps> = ({ project, force
         <div className="desktop-app-icon">
           <Compass size={14} className="text-cyan" />
         </div>
-        <span className="desktop-app-title">NSurvey PRO</span>
+        <span className="desktop-app-title">SealedPlan</span>
         <span className="desktop-app-edition">Desktop v1.0.0</span>
       </div>
 
@@ -67,7 +67,7 @@ export const DesktopTitleBar: React.FC<DesktopTitleBarProps> = ({ project, force
           type="button"
           className="desktop-window-btn close"
           onClick={closeWindow}
-          title="Close NSurvey PRO"
+          title="Close SealedPlan"
         >
           <X size={12} />
         </button>

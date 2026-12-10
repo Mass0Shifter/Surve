@@ -1,6 +1,6 @@
 {
-  "name": "NSurvey — Geomatics & Cadastral Suite",
-  "short_name": "NSurvey",
+  "name": "SealedPlan — Survey computations and plans",
+  "short_name": "SealedPlan",
   "description": "Land surveying, COGO, cadastral layout and Title Deed Plans for Nigerian surveyors. Works offline in the field.",
   "id": "/",
   "start_url": "/",

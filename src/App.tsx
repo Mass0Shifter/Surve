@@ -923,7 +923,7 @@ export const App: React.FC = () => {
   ];
 
   return (
-    <ErrorBoundary fallbackTitle="NSurvey Workspace Recovery">
+    <ErrorBoundary fallbackTitle="SealedPlan Workspace Recovery">
       <div className="app-container">
         {/* Hidden File Input for Native .nsurv Imports */}
         <input

@@ -367,7 +367,7 @@ export const SubscriptionStudioModal: React.FC<SubscriptionStudioModalProps> = (
                       </div>
                       <p className="gateway-desc">
                         You will be taken to Paystack's secure payment page to pay with Verve, Mastercard or Visa, bank transfer or USSD.
-                        NSurvey never sees or stores your card details. Your plan activates as soon as Paystack confirms the payment.
+                        SealedPlan never sees or stores your card details. Your plan activates as soon as Paystack confirms the payment.
                       </p>
                     </div>
                     <div className="billing-cycle-switch" style={{ marginTop: '16px' }}>
@@ -379,7 +379,7 @@ export const SubscriptionStudioModal: React.FC<SubscriptionStudioModalProps> = (
                     </div>
                     {!currentUser && (
                       <p className="auth-info-note" style={{ marginTop: '12px' }}>
-                        You need an NSurvey account to subscribe.{' '}
+                        You need a SealedPlan account to subscribe.{' '}
                         <button type="button" className="auth-forgot-link" onClick={() => onRequireSignIn?.()}>Sign in or create one</button>
                       </p>
                     )}
@@ -478,7 +478,7 @@ export const SubscriptionStudioModal: React.FC<SubscriptionStudioModalProps> = (
                 {/* Column 2: Generate Token */}
                 <div className="offline-action-box">
                   <h4 className="box-title">Get a licence (before heading to site)</h4>
-                  <p className="box-desc">Requires an active Professional or Enterprise plan and an internet connection.</p>
+                  <p className="box-desc">Requires an active Pro or Firm plan and an internet connection.</p>
 
                   <button
                     type="button"

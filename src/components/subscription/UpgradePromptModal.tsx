@@ -79,7 +79,7 @@ export const UpgradePromptModal: React.FC<UpgradePromptModalProps> = ({
                     border: isEnterpriseOnly ? '1px solid rgba(245, 158, 11, 0.4)' : '1px solid rgba(16, 185, 129, 0.4)'
                   }}
                 >
-                  {isEnterpriseOnly ? 'ENTERPRISE TIER REQUIRED' : 'PROFESSIONAL TIER REQUIRED'}
+                  {isEnterpriseOnly ? 'FIRM PLAN REQUIRED' : 'PRO PLAN REQUIRED'}
                 </span>
                 <h3 style={{ fontSize: '17px', fontWeight: 700, color: '#f8fafc', margin: '4px 0 0' }}>
                   {def.name}
@@ -129,7 +129,7 @@ export const UpgradePromptModal: React.FC<UpgradePromptModalProps> = ({
               style={{ flex: 1, justifyContent: 'center' }}
               onClick={onClose}
             >
-              <span>Continue on Community</span>
+              <span>Continue on Free</span>
             </button>
             <button
               type="button"

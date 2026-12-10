@@ -46,7 +46,7 @@ export function serializeNSurvBundle(
     format: 'NSURVEY_PROJECT_BUNDLE',
     version: NSURV_BUNDLE_VERSION,
     exportedAt: Date.now(),
-    app: 'NSurvey PRO Geomatics Suite',
+    app: 'SealedPlan',
     scope: options?.scope,
     project: {
       ...project,
@@ -70,7 +70,7 @@ export function parseNSurvBundle(rawContent: string): NSurveyBundle {
     const parsed = JSON.parse(rawContent);
 
     if (parsed.format !== 'NSURVEY_PROJECT_BUNDLE' && !parsed.project && !parsed.points) {
-      throw new Error('Invalid project file format. Expected a valid .nsurv or NSurvey project bundle.');
+      throw new Error('Invalid project file format. Expected a valid .nsurv or SealedPlan project bundle.');
     }
 
     // Normalization for backward compatibility
@@ -167,8 +167,8 @@ export function serializeProjectPack(
     format: 'NSURVEY_PROJECT_PACK',
     version: NSURV_BUNDLE_VERSION,
     exportedAt: Date.now(),
-    app: 'NSurvey PRO Geomatics Suite',
-    packTitle: options?.packTitle || `NSurvey Project Pack (${projects.length} Jobs)`,
+    app: 'SealedPlan',
+    packTitle: options?.packTitle || `SealedPlan Project Pack (${projects.length} Jobs)`,
     organizationId: options?.organizationId,
     organizationName: options?.organizationName,
     exportedBy: options?.exportedBy,

@@ -61,7 +61,7 @@ const SEED_LIBRARY_PROJECTS: StoredProject[] = [
       format: 'NSURVEY_PROJECT_BUNDLE',
       version: '1.0.0',
       exportedAt: Date.now(),
-      app: 'NSurvey PRO',
+      app: 'SealedPlan',
       scope: { ownerUserId: 'guest', ownerName: 'Sample' },
       project: SAMPLE_PROJECT_METADATA,
       points: SAMPLE_COORDINATES,

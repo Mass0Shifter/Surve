@@ -127,7 +127,7 @@ function memberRowId(org: Organization | null, memberUserId: string): string {
 
 export async function createOrganization(params: CreateOrgParams, creator: UserProfile): Promise<Organization> {
   if (!canUserCreateOrg(creator)) {
-    throw new Error('Creating an Organization requires an active Professional Surveyor or Enterprise Firm subscription.');
+    throw new Error('Creating an Organization requires an active Pro or Firm plan.');
   }
   const slug = slugify(params.slug || params.name);
   if (!slug) throw new Error('Please enter an organization name.');

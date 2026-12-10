@@ -479,7 +479,7 @@ export const OrganizationStudioModal: React.FC<OrganizationStudioModalProps> = (
                 <div className="seat-capacity-footer">
                   <small>
                     {activeOrg.members.length >= activeOrg.maxSeats
-                      ? 'Seat capacity full. Upgrade to Enterprise to add up to 20 team surveyors.'
+                      ? 'Seat capacity full. Upgrade to Firm to add up to 20 team surveyors.'
                       : `${activeOrg.maxSeats - activeOrg.members.length} more seat(s) available.`}
                   </small>
                   {activeOrg.members.length >= activeOrg.maxSeats && (
@@ -672,7 +672,7 @@ export const OrganizationStudioModal: React.FC<OrganizationStudioModalProps> = (
                   <div className="paywall-crown-icon">
                     <Crown size={32} className="text-amber" />
                   </div>
-                  <h3 className="paywall-title">Organization &amp; Team Collaboration requires PRO</h3>
+                  <h3 className="paywall-title">Organization &amp; Team Collaboration requires Pro</h3>
                   <p className="paywall-desc">
                     Multi-tenant organization workspaces, surveyor credential verification, shared `.nsurv` team project repositories, and multi-user RBAC are exclusive to the <strong>Professional Surveyor</strong> and <strong>Enterprise Firm</strong> plans.
                   </p>
@@ -703,7 +703,7 @@ export const OrganizationStudioModal: React.FC<OrganizationStudioModalProps> = (
                     onClick={() => { onClose(); onOpenSubscription(); }}
                   >
                     <Crown size={15} />
-                    <span>Upgrade to Professional PRO (₦25,000 / $35/mo)</span>
+                    <span>Upgrade to Pro (₦25,000 / $35/mo)</span>
                   </button>
                 </div>
               ) : (

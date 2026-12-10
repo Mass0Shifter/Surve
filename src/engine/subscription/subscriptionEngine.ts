@@ -18,7 +18,7 @@ const OFFLINE_LICENSE_KEY = 'nsurvey_offline_license_v2';
 export const SUBSCRIPTION_PLANS: SubscriptionPlan[] = [
   {
     tier: 'COMMUNITY',
-    name: 'Community Free',
+    name: 'Free',
     badge: 'STARTER',
     tagline: 'Essential coordinate calculations for students and single-field assistants.',
     monthlyPriceNGN: PRICING.COMMUNITY.monthlyNGN,
@@ -41,7 +41,7 @@ export const SUBSCRIPTION_PLANS: SubscriptionPlan[] = [
   },
   {
     tier: 'PROFESSIONAL',
-    name: 'Professional Surveyor',
+    name: 'Pro',
     badge: 'RECOMMENDED',
     tagline: 'Full cadastral, engineering, TDP stamping, and traverse balancing suite for registered surveyors.',
     monthlyPriceNGN: PRICING.PROFESSIONAL.monthlyNGN,
@@ -68,7 +68,7 @@ export const SUBSCRIPTION_PLANS: SubscriptionPlan[] = [
   },
   {
     tier: 'ENTERPRISE',
-    name: 'Enterprise Cadastral Firm',
+    name: 'Firm',
     badge: 'CONSORTIUM',
     tagline: 'High-capacity organization suite for survey consultancies, state agencies, and engineering firms.',
     monthlyPriceNGN: PRICING.ENTERPRISE.monthlyNGN,
@@ -77,12 +77,12 @@ export const SUBSCRIPTION_PLANS: SubscriptionPlan[] = [
     annualPriceUSD: PRICING.ENTERPRISE.annualUSD,
     maxSeats: PRICING.ENTERPRISE.maxSeats,
     features: [
-      { text: 'All Professional Surveyor Features Included', included: true, highlight: true },
+      { text: 'Everything in Pro', included: true, highlight: true },
       { text: 'High-Capacity Firm Team (Up to 20 Seats)', included: true, highlight: true },
       { text: 'Corporate Firm Seal & Stamp Branding', included: true, highlight: true },
       { text: 'Multi-Tenant Organization Workspaces', included: true },
       { text: 'Full SurvPack Legacy Project Batch Importer', included: true, highlight: true },
-      { text: 'Enterprise Shared Project Repositories', included: true },
+      { text: 'Firm-wide Shared Project Repositories', included: true },
       { text: 'Audit Trail & Snapshot Version History', included: true },
       { text: 'Priority NIS & SURCON Regulatory Support', included: true },
       { text: 'Signed Offline Fieldwork Licences', included: true }
@@ -187,7 +187,7 @@ async function verifyToken(token: string): Promise<OfflineLicenseClaims> {
   if (!key) throw new Error('This build cannot verify offline licences (public key not configured).');
   const payload = b64urlDecode(p);
   const ok = await ed.verifyAsync(b64urlDecode(sig), payload, key);
-  if (!ok) throw new Error('Signature check failed — this licence was not issued by NSurvey or has been altered.');
+  if (!ok) throw new Error('Signature check failed — this licence was not issued by SealedPlan or has been altered.');
   const claims = JSON.parse(new TextDecoder().decode(payload)) as OfflineLicenseClaims;
   if (claims.v !== 2 || !claims.sub || !claims.exp) throw new Error('Malformed licence.');
   if (Date.now() > claims.exp) {

@@ -153,7 +153,7 @@ export const ProjectLibraryModal: React.FC<ProjectLibraryModalProps> = ({
         format: 'NSURVEY_PROJECT_BUNDLE',
         version: '1.0.0',
         exportedAt: Date.now(),
-        app: 'NSurvey PRO',
+        app: 'SealedPlan',
         scope: {
           ownerUserId: currentUser?.id || 'guest',
           ownerName: currentUser ? `${currentUser.title || ''} ${currentUser.fullName}`.trim() : 'Guest Surveyor',

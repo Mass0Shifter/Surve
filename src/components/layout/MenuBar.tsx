@@ -179,7 +179,7 @@ export const MenuBar: React.FC<MenuBarProps> = ({
           gap: '3px'
         }}
       >
-        <Lock size={9} /> {def.minTier === 'ENTERPRISE' ? 'ENTERPRISE' : 'PRO'}
+        <Lock size={9} /> {def.minTier === 'ENTERPRISE' ? 'FIRM' : 'PRO'}
       </span>
     );
   };
