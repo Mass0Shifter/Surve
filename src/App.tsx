@@ -12,7 +12,8 @@ import { FeatureId, hasFeatureAccess } from './engine/subscription/featureGating
 import { UserProfile } from './engine/auth/authTypes';
 import { Organization } from './engine/organization/orgTypes';
 import { NSurveyBundle, downloadNSurvBundle, parseNSurvBundle } from './engine/storage/nsurvBundle';
-import { saveActiveSessionState, loadActiveSessionState, updateProjectInLibrary } from './engine/storage/projectDatabase';
+import { saveActiveSessionState, loadActiveSessionState, updateProjectInLibrary, getProjectFromLibrary } from './engine/storage/projectDatabase';
+import { syncProjectLibrary } from './engine/storage/cloudSync';
 import { getCurrentUser, logout, updateUserProfile, initAuth, onPasswordRecovery } from './engine/auth/authEngine';
 import { getOrganizationsForUser, getActiveOrganization, refreshOrganizations } from './engine/organization/orgEngine';
 import { confirmCheckout, loadOfflineLicense } from './engine/subscription/subscriptionEngine';
@@ -401,6 +402,35 @@ const WorkspaceApp: React.FC = () => {
     document.body.style.cursor = 'col-resize';
     document.body.style.userSelect = 'none';
   };
+
+  // Cloud library sync: on sign-in, when the window regains focus (throttled), and when back online.
+  useEffect(() => {
+    if (!currentUser) return;
+    void syncProjectLibrary({ force: true });
+    const onFocus = () => { void syncProjectLibrary(); };
+    const onOnline = () => { void syncProjectLibrary({ force: true }); };
+    window.addEventListener('focus', onFocus);
+    window.addEventListener('online', onOnline);
+    return () => {
+      window.removeEventListener('focus', onFocus);
+      window.removeEventListener('online', onOnline);
+    };
+  }, [currentUser?.id]);
+
+  // If the open project was changed elsewhere (another device, a firm member or an AI agent), reload it.
+  const loadedProjectIdRef = useRef<string | null>(null);
+  loadedProjectIdRef.current = currentLoadedProjectId;
+  useEffect(() => {
+    const onCloudUpdate = async (e: Event) => {
+      const ids = (e as CustomEvent<string[]>).detail || [];
+      const openId = loadedProjectIdRef.current;
+      if (!openId || !ids.includes(openId)) return;
+      const fresh = await getProjectFromLibrary(openId);
+      if (fresh) handleLoadBundleRef.current(fresh.bundle, fresh.id);
+    };
+    window.addEventListener('nsurvey_cloud_projects_updated', onCloudUpdate);
+    return () => window.removeEventListener('nsurvey_cloud_projects_updated', onCloudUpdate);
+  }, []);
 
   // High-Capacity Asynchronous IndexedDB Auto-Save Effect (with 400ms debounce)
   useEffect(() => {
@@ -865,6 +895,9 @@ const WorkspaceApp: React.FC = () => {
     setSetoutOverlay(null);
     setAlignmentOverlay(null);
   };
+
+  const handleLoadBundleRef = useRef(handleLoadBundle);
+  handleLoadBundleRef.current = handleLoadBundle;
 
   // Shared workspace elements (used by both desktop and phone layouts)
   const canvasEl = (

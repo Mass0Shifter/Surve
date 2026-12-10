@@ -156,6 +156,11 @@ async function ensureInitialized(): Promise<void> {
   }
 }
 
+/** Mirrors a local change to the cloud library (no-op when signed out or offline). */
+function cloudPush(project: StoredProject): void {
+  import('./cloudSync').then(m => m.scheduleCloudPush(project)).catch(() => { /* offline build */ });
+}
+
 /**
  * Dispatches a reactive update event across the application.
  */
@@ -317,6 +322,7 @@ export async function saveProjectToLibrary(
   });
 
   notifyLibraryChanged();
+  cloudPush(projectToSave);
   return projectToSave;
 }
 
@@ -333,6 +339,7 @@ export async function deleteProjectFromLibrary(projectId: string): Promise<boole
     });
 
     notifyLibraryChanged();
+    import('./cloudSync').then(m => m.cloudDelete(projectId)).catch(() => { /* offline build */ });
     return true;
   } catch (err) {
     console.error(`Failed to delete project "${projectId}":`, err);
@@ -390,6 +397,7 @@ export async function transferProjectScope(
   });
 
   notifyLibraryChanged();
+  cloudPush(project);
   return project;
 }
 
@@ -474,6 +482,7 @@ export async function batchSaveProjectsToLibrary(
   });
 
   notifyLibraryChanged();
+  savedList.forEach(cloudPush);
   return savedList;
 }
 
@@ -540,6 +549,18 @@ export async function updateProjectInLibrary(
       tdpConfig: data.tdpConfig !== undefined ? data.tdpConfig : existing.bundle.tdpConfig
     };
 
+    // Autosave runs on every render cycle; don't bump updatedAt (and re-sync) when nothing changed.
+    const same = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+    if (
+      same(updatedBundle.project, existing.bundle.project) &&
+      same(updatedBundle.points, existing.bundle.points) &&
+      same(updatedBundle.parcels, existing.bundle.parcels) &&
+      same(updatedBundle.layers, existing.bundle.layers) &&
+      same(updatedBundle.tdpConfig, existing.bundle.tdpConfig)
+    ) {
+      return existing;
+    }
+
     const updatedProject: StoredProject = {
       ...existing,
       title: updatedBundle.project.title || existing.title,
@@ -564,6 +585,7 @@ export async function updateProjectInLibrary(
     });
 
     notifyLibraryChanged();
+    cloudPush(updatedProject);
     return updatedProject;
   } catch (err) {
     console.warn(`Failed to update project "${projectId}" in IndexedDB:`, err);
@@ -619,4 +641,35 @@ export async function loadActiveSessionState(): Promise<ActiveSessionState | nul
   } catch {
     return null;
   }
+}
+
+// ═════════════════════════════════════════════════════════════════════════════
+// CLOUD SYNC HOOKS (used by cloudSync.ts; these never push back to the cloud)
+// ═════════════════════════════════════════════════════════════════════════════
+
+/** Stores projects that came from the cloud library, keeping their cloud timestamps. */
+export async function putProjectsFromCloud(projects: StoredProject[]): Promise<void> {
+  if (!projects.length) return;
+  await ensureInitialized();
+  const db = await openDatabase();
+  await new Promise<void>((resolve, reject) => {
+    const tx = db.transaction(STORE_NAME, 'readwrite');
+    const store = tx.objectStore(STORE_NAME);
+    for (const p of projects) store.put(p);
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+  });
+  notifyLibraryChanged();
+}
+
+/** Removes a project from this device only (it was deleted in the cloud). */
+export async function deleteProjectFromDeviceOnly(projectId: string): Promise<void> {
+  const db = await openDatabase();
+  await new Promise<void>((resolve, reject) => {
+    const tx = db.transaction(STORE_NAME, 'readwrite');
+    tx.objectStore(STORE_NAME).delete(projectId);
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+  });
+  notifyLibraryChanged();
 }
