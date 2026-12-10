@@ -1,6 +1,6 @@
 # CONTINUE HERE — NSurvey (Surve) progress report & resume point
 
-_Last updated: 18 Nov 2026, end of session 1 (Claude). Read this first, then pick up at **§4 Next steps**._
+_Last updated: 10 Dec 2026 (Claude). Read this first, then pick up at **§4 Next steps**._
 
 ## 1. Where things stand
 
@@ -9,7 +9,7 @@ _Last updated: 18 Nov 2026, end of session 1 (Claude). Read this first, then pic
 | Code review and production hardening | ✅ Done. Branch `production-hardening`, PR #1 → `master` (not merged yet) |
 | Vercel hosting | ✅ Project `surve` in team **Glaze Workings** (`prj_oZqu6r2dH4dX69uHHkiL4RUCtJNG`). Live at https://surve-eta.vercel.app, deployed from `production-hardening` |
 | Supabase project | ✅ Created: **nsurvey**, ref `emzxnkvolpbrkumgdyib`, region eu-west-2 (London), org "Nacham Tech Org". URL `https://emzxnkvolpbrkumgdyib.supabase.co` |
-| Database schema | ⚠️ **NOT APPLIED YET.** The `apply_migration` call waited for the user to confirm and timed out. Re-run it (see §4.1) |
+| Database schema | ⚠️ **NOT APPLIED YET.** On 10 Dec the Supabase connector was signed in to the *Skyframe XR* account, which can't see `nsurvey` (permission denied). Reconnect it with the Nacham Tech account, or paste the SQL in the dashboard (see §4.1) |
 | Vercel env vars set | ✅ `VITE_SUPABASE_URL`, `SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` (publishable key), `APP_URL`, `LICENSE_PRIVATE_KEY` (sensitive), `VITE_LICENSE_PUBLIC_KEY` |
 | Vercel env vars still missing | ❌ `SUPABASE_SERVICE_ROLE_KEY`, ❌ `PAYSTACK_SECRET_KEY`. The user adds both in the Vercel dashboard. They are secrets, so never ask for them in chat |
 | Paystack webhook | ❌ Not configured yet (see §4.4) |
@@ -62,7 +62,17 @@ At the end of session 1 it returned `supabase:false, paystack:false, license:tru
 4. **Paystack webhook:** Dashboard → Settings → API Keys & Webhooks → `https://surve-eta.vercel.app/api/paystack/webhook`.
 5. **Redeploy** (VITE_ vars are baked in at build time), then check `/api/health` shows all `true`.
 6. **End-to-end test on the live site**: sign up → confirm email → sign in → edit profile → Plans → pay with a Paystack **test** card → return → plan active → create an org → invite a second email → sign in as that user → appears as member → Offline licence: get one → paste on another browser → tools unlocked → password reset email flow.
-7. **Merge PR #1** into `master`. Vercel's production branch is `master`, so pushes there deploy production. Optionally add a custom domain (e.g. `nsurvey.nachamtns.com`).
+7. **UX backlog** (from the review doc): group/rename studios, first-run panel, free users can compute and only export is locked, map label presets, min 11 px text, aria labels, Beacons/Plots terminology.
+8. **Merge PR #1** into `master`. Vercel's production branch is `master`, so pushes there deploy production. Optionally add a custom domain (e.g. `nsurvey.nachamtns.com`).
+
+## 3b. Session 2 (10 Dec 2026): mobile, PWA, UX review
+
+- Phone layout (<768 px): full-screen map, bottom tab bar (Map/Points/Plots/Layers/Tools), panels as a bottom sheet, hamburger menu drawer. Tablet (≤1100 px): compact header/toolbar, inspector collapsed. See `src/App.tsx` (`isPhone`, `mobilePanel`), `src/lib/useMediaQuery.ts`, and the responsive block at the end of `src/index.css`.
+- Canvas touch gestures in `src/components/cad/CadCanvas.tsx` (pinch, pan, tap with a 22 px hit radius; `userMovedRef` stops auto re-fit after the user moves the map).
+- PWA: `public/manifest.webmanifest`, `public/icons/*`, service worker generated at build time by `build/swPlugin.ts` (precaches every built file; network-first for pages, cache-first for assets; never caches `/api`). Registered in `src/main.tsx` for production builds only.
+- Removed the stale "Sandbox mode" text from the upgrade prompt; the header "Pro" badge shows only for paid users; focus-visible and reduced-motion CSS added.
+- UI/UX review + naming/branding options doc: https://claude.ai/artifact/K5mJcJWkK3FcF23RvGCtoB. **The name is undecided**, so the app still says "NSurvey". Recommended: BeaconPlan. Don't rename until the user picks a name.
+- The Vercel team now shows as "Nacham Hostings" (same project id).
 
 ## 5. Known gaps / future work
 

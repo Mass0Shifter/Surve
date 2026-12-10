@@ -156,7 +156,7 @@ export const FEATURE_REGISTRY: Record<FeatureId, FeatureDefinition> = {
   },
   OFFLINE_BUSH_LICENSE: {
     id: 'OFFLINE_BUSH_LICENSE',
-    name: '30-Day Offline Fieldwork Cryptographic License',
+    name: '30-Day Offline Field Licence',
     minTier: 'PROFESSIONAL',
     tagline: 'Deploy fully unlocked professional tools in remote bush locations without internet connection.',
     benefits: [

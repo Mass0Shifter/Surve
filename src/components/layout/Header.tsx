@@ -159,10 +159,12 @@ export const Header: React.FC<HeaderProps> = ({
           {mobileMenuOpen ? <X size={20} /> : <Menu size={20} />}
         </button>
         <div className="brand-logo">
-          <Compass size={20} className="text-emerald animate-pulse" />
+          <Compass size={20} className="text-emerald" aria-hidden="true" />
           <div className="brand-text">
             <span className="brand-title">NSurvey</span>
-            <span className="brand-badge">Pro</span>
+            {currentUser && currentUser.subscriptionTier !== 'COMMUNITY' && (
+              <span className="brand-badge">{currentUser.subscriptionTier === 'ENTERPRISE' ? 'Enterprise' : 'Pro'}</span>
+            )}
           </div>
         </div>
 
