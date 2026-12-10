@@ -19,7 +19,8 @@ import { getOrganizationsForUser, getActiveOrganization, refreshOrganizations } 
 import { confirmCheckout, loadOfflineLicense } from './engine/subscription/subscriptionEngine';
 import { ErrorBoundary } from './components/common/ErrorBoundary';
 import { DesktopTitleBar } from './components/desktop/DesktopTitleBar';
-import { ChevronRight, ChevronLeft, Layers, MapPin } from 'lucide-react';
+import { ChevronRight, ChevronLeft, Layers, MapPin, Map as MapIcon, LayoutGrid, Shapes, X as XIcon, Compass, Route, Gauge, Crosshair, Globe2, Sigma, FolderOpen, FileText, Mountain, Spline, Scissors, Upload } from 'lucide-react';
+import { useMediaQuery, PHONE_QUERY } from './lib/useMediaQuery';
 import { lazyWhenOpen } from './lib/lazyModal';
 import type { PaymentNotice } from './components/subscription/SubscriptionStudioModal';
 
@@ -67,10 +68,14 @@ export const App: React.FC = () => {
   const [lastSavedTime, setLastSavedTime] = useState<string | null>(null);
 
   // Resizable & Collapsible Sidebars State
-  const [leftWidth, setLeftWidth] = useState<number>(330);
-  const [rightWidth, setRightWidth] = useState<number>(370);
+  const isPhone = useMediaQuery(PHONE_QUERY);
+  const [leftWidth, setLeftWidth] = useState<number>(() => (window.innerWidth <= 1100 ? 280 : 330));
+  const [rightWidth, setRightWidth] = useState<number>(() => (window.innerWidth <= 1100 ? 300 : 370));
   const [isLeftVisible, setIsLeftVisible] = useState<boolean>(true);
-  const [isRightVisible, setIsRightVisible] = useState<boolean>(true);
+  const [isRightVisible, setIsRightVisible] = useState<boolean>(() => window.innerWidth > 1100);
+  // Phone layout: canvas fills the screen; panels open as a bottom sheet from the tab bar.
+  const [mobilePanel, setMobilePanel] = useState<'map' | 'points' | 'plots' | 'layers' | 'tools'>('map');
+  const [studioNoticeDismissed, setStudioNoticeDismissed] = useState<boolean>(false);
 
   const isDraggingLeftRef = useRef(false);
   const isDraggingRightRef = useRef(false);
@@ -846,6 +851,77 @@ export const App: React.FC = () => {
     setAlignmentOverlay(null);
   };
 
+  // Shared workspace elements (used by both desktop and phone layouts)
+  const canvasEl = (
+    <CadCanvas
+      points={points}
+      parcels={parcels}
+      layers={layers}
+      activeTool={activeTool}
+      selectedPointId={selectedPointId}
+      selectedParcelId={selectedParcelId}
+      onSelectPoint={setSelectedPointId}
+      onSelectParcel={setSelectedParcelId}
+      onAddPointAtCoord={handleAddPointAtCoord}
+      onCursorMove={(e, n) => setCursorCoord({ easting: e, northing: n })}
+      setoutOverlay={setoutOverlay}
+      alignmentOverlay={alignmentOverlay}
+    />
+  );
+  const coordinateTableEl = (
+    <CoordinateTable
+      points={points}
+      selectedPointId={selectedPointId}
+      onSelectPoint={setSelectedPointId}
+      onAddPoint={handleAddPoint}
+      onUpdatePoint={handleUpdatePoint}
+      onDeletePoint={handleDeletePoint}
+      onBatchImport={handleBatchImport}
+    />
+  );
+  const parcelInspectorEl = (
+    <ParcelInspector
+      parcels={parcels}
+      points={points}
+      project={project}
+      selectedParcelId={selectedParcelId}
+      onSelectParcel={setSelectedParcelId}
+      onAddParcel={handleAddParcel}
+      onUpdateParcel={handleUpdateParcel}
+      onDeleteParcel={handleDeleteParcel}
+      onBatchImportParcels={handleBatchImportParcels}
+    />
+  );
+  const layerManagerEl = (
+    <LayerManager
+      layers={layers}
+      onToggleLayer={handleToggleLayer}
+      onUpdateLayerValue={handleUpdateLayerValue}
+    />
+  );
+  const mobilePanelTitle =
+    mobilePanel === 'points' ? `Points (${points.length})`
+    : mobilePanel === 'plots' ? `Plots (${parcels.length})`
+    : mobilePanel === 'layers' ? 'Layers'
+    : mobilePanel === 'tools' ? 'Tools & Studios'
+    : '';
+  const mobileTools: { label: string; icon: React.ReactNode; run: () => void }[] = [
+    { label: 'COGO Calculator', icon: <Sigma size={22} />, run: () => setIsCogoOpen(true) },
+    { label: 'Traverse', icon: <Compass size={22} />, run: () => checkFeatureOrRun('TRAVERSE_BALANCING', () => setIsTraverseOpen(true)) },
+    { label: 'Leveling', icon: <Gauge size={22} />, run: () => checkFeatureOrRun('LEVELING_STUDIO', () => setIsLevelingOpen(true)) },
+    { label: 'Setting Out', icon: <Crosshair size={22} />, run: () => checkFeatureOrRun('SETOUT_STAKING', () => setIsSetoutOpen(true)) },
+    { label: 'Tacheometry', icon: <Mountain size={22} />, run: () => checkFeatureOrRun('TACHEOMETRY_DTM', () => setIsTachOpen(true)) },
+    { label: 'Resection', icon: <Crosshair size={22} />, run: () => checkFeatureOrRun('RESECTION_STUDIO', () => setIsResectionOpen(true)) },
+    { label: 'Datum Transform', icon: <Globe2 size={22} />, run: () => checkFeatureOrRun('DATUM_TRANSFORM', () => setIsDatumTransformOpen(true)) },
+    { label: 'Earth View', icon: <MapIcon size={22} />, run: () => checkFeatureOrRun('EARTH_VIEW_STUDIO', () => setIsEarthViewOpen(true)) },
+    { label: 'Road Alignment', icon: <Route size={22} />, run: () => checkFeatureOrRun('ALIGNMENT_STUDIO', () => setIsAlignmentOpen(true)) },
+    { label: 'Vertical Curves', icon: <Spline size={22} />, run: () => checkFeatureOrRun('VERTICAL_ALIGNMENT', () => setIsVerticalOpen(true)) },
+    { label: 'Subdivision', icon: <Scissors size={22} />, run: () => checkFeatureOrRun('SUBDIVISION_STUDIO', () => setIsSubdivisionOpen(true)) },
+    { label: 'Import CSV', icon: <Upload size={22} />, run: () => setIsCsvImporterOpen(true) },
+    { label: 'Project Library', icon: <FolderOpen size={22} />, run: () => setIsLibraryOpen(true) },
+    { label: 'Title Deed Plan', icon: <FileText size={22} />, run: () => checkFeatureOrRun('TDP_PRINT_STUDIO', () => setActiveView('tdp_studio')) }
+  ];
+
   return (
     <ErrorBoundary fallbackTitle="NSurvey Workspace Recovery">
       <div className="app-container">
@@ -940,6 +1016,17 @@ export const App: React.FC = () => {
           onToggleMaximize={handleToggleMaximizeCanvas}
         />
 
+      {isPhone && activeView !== 'workspace' && !studioNoticeDismissed && (
+        <div className="phone-studio-notice" role="status">
+          <span style={{ flex: 1 }}>
+            {activeView === 'tdp_studio' ? 'The Title Deed Plan studio' : 'The CAD studio'} is built for precise drafting — it works best on a tablet or laptop.
+          </span>
+          <button className="icon-btn" aria-label="Dismiss" onClick={() => setStudioNoticeDismissed(true)}>
+            <XIcon size={16} />
+          </button>
+        </div>
+      )}
+
       {/* 2. Main Workstation Body: Survey Workspace OR AutoCAD DWG/DXF Studio Full View OR TDP Studio Full View */}
       {activeView === 'cad_studio' ? (
         <CadStudioModal
@@ -1004,6 +1091,62 @@ export const App: React.FC = () => {
             }}
           />
 
+          {/* 3. Phone layout: full-screen canvas + bottom sheet + tab bar */}
+          {isPhone ? (
+            <>
+              <main className="app-workspace phone-workspace">
+                <section className="workspace-center">
+                  {canvasEl}
+                </section>
+                {mobilePanel !== 'map' && (
+                  <div className="mobile-sheet" role="dialog" aria-label={mobilePanelTitle}>
+                    <div className="mobile-sheet-header">
+                      <span className="mobile-sheet-grip" aria-hidden="true" />
+                      <span className="mobile-sheet-title">{mobilePanelTitle}</span>
+                      <button className="icon-btn mobile-sheet-close" aria-label="Close panel" onClick={() => setMobilePanel('map')}>
+                        <XIcon size={18} />
+                      </button>
+                    </div>
+                    <div className="mobile-sheet-body">
+                      {mobilePanel === 'points' && coordinateTableEl}
+                      {mobilePanel === 'plots' && parcelInspectorEl}
+                      {mobilePanel === 'layers' && layerManagerEl}
+                      {mobilePanel === 'tools' && (
+                        <div className="mobile-tools-grid">
+                          {mobileTools.map(t => (
+                            <button key={t.label} className="mobile-tool-btn" onClick={() => { setMobilePanel('map'); t.run(); }}>
+                              {t.icon}
+                              <span>{t.label}</span>
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                )}
+              </main>
+              <nav className="mobile-tabbar" aria-label="Workspace panels">
+                {([
+                  { id: 'map', label: 'Map', icon: <MapIcon size={20} /> },
+                  { id: 'points', label: 'Points', icon: <MapPin size={20} /> },
+                  { id: 'plots', label: 'Plots', icon: <Shapes size={20} /> },
+                  { id: 'layers', label: 'Layers', icon: <Layers size={20} /> },
+                  { id: 'tools', label: 'Tools', icon: <LayoutGrid size={20} /> }
+                ] as const).map(tab => (
+                  <button
+                    key={tab.id}
+                    className={`mobile-tab ${mobilePanel === tab.id ? 'active' : ''}`}
+                    aria-pressed={mobilePanel === tab.id}
+                    onClick={() => setMobilePanel(p => (p === tab.id && tab.id !== 'map' ? 'map' : tab.id))}
+                  >
+                    {tab.icon}
+                    <span>{tab.label}</span>
+                  </button>
+                ))}
+              </nav>
+            </>
+          ) : (
+          <>
           {/* 3. Main Resizable CAD Workstation Area */}
           <main className="app-workspace">
             {/* Left Side: Coordinate Table */}
@@ -1039,20 +1182,7 @@ export const App: React.FC = () => {
 
             {/* Center: Interactive 2D Vector CAD Canvas */}
             <section className="workspace-center">
-              <CadCanvas
-                points={points}
-                parcels={parcels}
-                layers={layers}
-                activeTool={activeTool}
-                selectedPointId={selectedPointId}
-                selectedParcelId={selectedParcelId}
-                onSelectPoint={setSelectedPointId}
-                onSelectParcel={setSelectedParcelId}
-                onAddPointAtCoord={handleAddPointAtCoord}
-                onCursorMove={(e, n) => setCursorCoord({ easting: e, northing: n })}
-                setoutOverlay={setoutOverlay}
-                alignmentOverlay={alignmentOverlay}
-              />
+              {canvasEl}
             </section>
 
             {/* Right Side: Parcel Inspector & Layer Manager */}
@@ -1102,6 +1232,8 @@ export const App: React.FC = () => {
             parcelCount={parcels.length}
             project={project}
           />
+          </>
+          )}
         </>
       )}
 
