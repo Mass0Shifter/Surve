@@ -1,9 +1,9 @@
 {
   "name": "SealedPlan — Survey computations and plans",
   "short_name": "SealedPlan",
-  "description": "From field book to sealed plan. Land surveying, COGO, cadastral layout and Title Deed Plans for Nigerian surveyors. Works offline in the field.",
+  "description": "From field book to sealed plan. Land surveying, traverse, cadastral layout and Title Deed Plans for Nigerian surveyors. Works offline in the field.",
   "id": "/",
-  "start_url": "/",
+  "start_url": "/app/",
   "scope": "/",
   "display": "standalone",
   "orientation": "any",

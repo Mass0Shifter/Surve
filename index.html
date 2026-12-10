@@ -1,29 +1,200 @@
 <!DOCTYPE html>
 <html lang="en">
   <head>
-    <meta charset="UTF-8" />
-    <link rel="icon" type="image/svg+xml" href="/icons/icon.svg" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <meta name="theme-color" content="#0b1120" />
-    <link rel="manifest" href="/manifest.webmanifest" />
-    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
-    <meta name="apple-mobile-web-app-capable" content="yes" />
-    <meta name="mobile-web-app-capable" content="yes" />
-    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-    <meta name="apple-mobile-web-app-title" content="SealedPlan" />
-    <meta property="og:title" content="SealedPlan — Survey computations and plans" />
-    <meta property="og:description" content="From field book to sealed plan. Survey computations, cadastral layouts and Title Deed Plans for Nigerian surveyors." />
-    <meta property="og:type" content="website" />
-    <title>SealedPlan — Survey computations and plans</title>
-    <meta name="description" content="Survey computations, cadastral layouts and Title Deed Plans for Nigerian surveyors. Works offline in the field." />
-    <!-- Google Fonts: Inter, Inter Tight (wordmark) & JetBrains Mono -->
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Inter+Tight:wght@700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+    <!--@head-->
   </head>
   <body>
-    <noscript>SealedPlan needs JavaScript enabled to run.</noscript>
-    <div id="root"></div>
-    <script type="module" src="/src/main.tsx"></script>
+  <!--@header-->
+
+  <main id="main">
+    <!-- Hero -->
+    <div class="hero">
+      <div class="wrap">
+        <div class="hero-grid">
+          <div>
+            <p class="label">Survey software for Nigerian surveyors</p>
+            <h1>From field book to sealed plan, without the retyping.</h1>
+            <p class="lede">SealedPlan reduces your traverse and levelling, checks the misclosure, puts beacons and plots on the Minna datum and prints the Title Deed Plan. It runs in the browser, on your phone, and offline on site.</p>
+            <div class="ctas">
+              <a class="btn btn-primary" href="/app/" data-cta="start">Start free</a>
+              <a class="btn" href="#problems">See what it fixes</a>
+            </div>
+            <p class="fine">Free plan, no card. Pro is <!--@pro-monthly--> a month, paid in Naira through Paystack.</p>
+          </div>
+          <div>
+            <!--@photo-hero-->
+          </div>
+        </div>
+
+        <dl class="facts">
+          <div><dt>Datum</dt><dd>Minna (Clarke 1880) ↔ WGS84</dd></div>
+          <div><dt>Adjustment</dt><dd>Bowditch and Transit rule</dd></div>
+          <div><dt>Area units</dt><dd>m², ha, acres, plots</dd></div>
+          <div><dt>Field use</dt><dd>Works offline, installs on phones</dd></div>
+        </dl>
+      </div>
+    </div>
+
+    <!-- The real product -->
+    <section id="workspace" style="padding-top:72px">
+      <div class="wrap">
+        <div class="section-head">
+          <p class="label">The workspace</p>
+          <h2>One drawing, from beacons to plan sheet</h2>
+          <p>Coordinates on the left, the layout in the middle, plots and layers on the right. Bearings, distances and areas update as you edit a beacon, so the drawing and the numbers never disagree.</p>
+        </div>
+        <figure class="shot ticks">
+          <img src="/landing/workspace.webp" width="1600" height="1000" loading="lazy" decoding="async" alt="SealedPlan workspace showing a coordinate list of 13 beacons, four plots drawn with bearings and distances on a dark CAD canvas, and the cadastral parcels panel">
+          <figcaption>Screenshot of SealedPlan with the built-in sample layout: 13 beacons, Plots 201 to 204, Mid Belt, scale 1:1000.</figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <!-- Problems it solves -->
+    <section id="problems">
+      <div class="wrap">
+        <div class="section-head">
+          <p class="label">What it solves</p>
+          <h2>The slow, error-prone parts of a survey job</h2>
+          <p>Most of a surveyor's office time goes into the same few jobs: reducing the field book, checking closure, converting coordinates and units, and drafting the plan. These are the ones SealedPlan takes off your desk.</p>
+        </div>
+        <div class="problems">
+        <!--@problems-->
+        </div>
+      </div>
+    </section>
+
+    <!-- Field calculator -->
+    <section id="field-calculator">
+      <div class="wrap split">
+        <div>
+          <p class="label">Free on every plan</p>
+          <h2>A field calculator that knows what a plot is</h2>
+          <p>Before you pack the tripod, run the loop. Enter bearings and distances as you booked them and the Field Calculator gives the misclosure, the accuracy ratio and Bowditch-adjusted coordinates. Back-compute bearings and distances from a client's old coordinates. Work out an area and read it straight off in plots and acres, which is what the client will ask for.</p>
+          <ul class="ticklist">
+            <li>Quick traverse: closed loop or link, field-book sums, misclosure, 1 : N accuracy</li>
+            <li>Back-computation from coordinates, with the quadrant handled for you</li>
+            <li>Area of a rectangle, triangle, trapezium or circle, in metres or feet</li>
+            <li>m², ft², hectares, acres and plots, with your local plot size</li>
+            <li>DMS ↔ decimal degrees, saved history, and one tap to share a result</li>
+          </ul>
+        </div>
+        <div class="calc-stack">
+          <figure class="shot">
+            <img src="/landing/field-calculator.webp" width="1000" height="1005" loading="lazy" decoding="async" alt="Field Calculator traverse tab with four legs, linear misclosure, accuracy, area in hectares, acres and plots, and the adjusted station coordinates">
+          </figure>
+          <img class="phone" src="/landing/phone-area.webp" width="520" height="924" loading="lazy" decoding="async" alt="Field Calculator on a phone: a 60 by 120 foot rectangle gives 668.90 square metres, 0.1653 acres and 1.00 plots">
+        </div>
+      </div>
+    </section>
+
+    <!-- Title Deed Plan -->
+    <section id="title-deed-plan">
+      <div class="wrap split reverse">
+        <div>
+          <p class="label">Pro and Firm</p>
+          <h2>Title Deed Plans you don't have to redraw</h2>
+          <p>Pick the plot and the scale. SealedPlan lays out the sheet with the parcel, beacon numbers, bearings and distances, grid crosses, north point, scale bar, coordinate schedule and title block, then places your own SURCON seal and signature. Print it, or export a vector PDF.</p>
+          <p class="muted">SealedPlan prepares the plan. It is only valid once you, as the registered surveyor, have checked it, signed it and sealed it.</p>
+          <ul class="ticklist">
+            <li>A4 or A3, portrait or landscape, at standard cadastral scales</li>
+            <li>Single plot, selected plots or a whole estate layout on one sheet</li>
+            <li>Adjoining plots and access roads shown on request</li>
+            <li>Coordinate schedule printed alongside the plan</li>
+          </ul>
+        </div>
+        <figure class="shot ticks">
+          <img src="/landing/title-deed-plan.webp" width="1600" height="1000" loading="lazy" decoding="async" alt="Title Deed Plan studio: plan settings on the left and an A4 portrait plan sheet showing Plot 201 with bearings, distances, beacons, scale bar and title block">
+          <figcaption>Title Deed Plan studio with the sample Plot 201 at 1:1000</figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <!-- Nigeria -->
+    <section id="nigeria">
+      <div class="wrap split">
+        <div>
+          <p class="label">Built for practice in Nigeria</p>
+          <h2>Minna datum, plots and Naira, not an afterthought</h2>
+          <p>Most survey software is written for somewhere else, and you end up converting by hand. SealedPlan starts from how jobs are done here.</p>
+          <ul class="ticklist">
+            <li>Coordinates on the Minna datum, with conversion to and from GPS (WGS84) for handheld and RTK readings</li>
+            <li>Areas quoted in plots and acres as well as hectares, with the plot size you use (60 × 120 ft by default)</li>
+            <li>Plans laid out for a Certificate of Occupancy application</li>
+            <li>Old SurvPack projects and AutoCAD drawings brought in, not retyped</li>
+            <li>Priced in Naira, paid by card, transfer or USSD</li>
+          </ul>
+        </div>
+        <div>
+          <!--@photo-bodija-->
+        </div>
+      </div>
+    </section>
+
+    <!-- In the field -->
+    <section id="offline">
+      <div class="wrap split reverse">
+        <div>
+          <p class="label">On site</p>
+          <h2>Network or no network</h2>
+          <p>Install SealedPlan from the browser onto your phone, tablet or laptop and it keeps working where there is no signal. Projects are saved on the device. On Pro, download a signed 30-day offline licence before you travel and every paid tool stays unlocked until you are back in range.</p>
+          <p class="muted">On a phone you get a full-screen map, a bottom tab bar and touch controls: pinch to zoom, drag to pan, tap a beacon to edit it.</p>
+        </div>
+        <div>
+          <!--@photo-site-->
+        </div>
+      </div>
+    </section>
+
+    <!-- Pricing -->
+    <section id="pricing">
+      <div class="wrap">
+        <div class="section-head">
+          <p class="label">Pricing</p>
+          <h2>Start free. Pay when you print plans.</h2>
+          <p>The free plan is not a trial. Use the Field Calculator and the workspace for as long as you like; upgrade when you need the studios and the Title Deed Plan.</p>
+        </div>
+        <!--@pricing-->
+      </div>
+    </section>
+
+    <!-- FAQ -->
+    <section id="faq">
+      <div class="wrap">
+        <div class="section-head">
+          <p class="label">Questions</p>
+          <h2>Frequently asked</h2>
+        </div>
+        <div class="faq">
+        <!--@faq-->
+        </div>
+      </div>
+    </section>
+
+    <!-- Blog -->
+    <section id="guides">
+      <div class="wrap">
+        <div class="section-head" style="display:flex;justify-content:space-between;align-items:end;gap:24px;max-width:none;flex-wrap:wrap">
+          <div style="max-width:40em">
+            <p class="label">From the blog</p>
+            <h2>Guides for the field and the office</h2>
+          </div>
+          <a href="/blog/">All articles</a>
+        </div>
+        <div class="posts">
+        <!--@latest-posts-->
+        </div>
+      </div>
+    </section>
+
+    <section class="closing">
+      <div class="wrap">
+        <h2>Bring your next field book.</h2>
+        <a class="btn btn-primary" href="/app/" data-cta="start">Start free</a>
+      </div>
+    </section>
+  </main>
+
+  <!--@footer-->
   </body>
 </html>

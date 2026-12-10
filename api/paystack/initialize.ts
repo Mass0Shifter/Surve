@@ -32,7 +32,7 @@ export default handle(async (req, res) => {
       amount: Math.round(amount * 100), // kobo
       currency: 'NGN',
       reference,
-      callback_url: `${appOrigin(req)}/?payment_ref=${encodeURIComponent(reference)}`,
+      callback_url: `${appOrigin(req)}/app/?payment_ref=${encodeURIComponent(reference)}`,
       metadata: { user_id: user.id, tier, frequency }
     })
   });

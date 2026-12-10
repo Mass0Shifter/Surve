@@ -2,7 +2,7 @@
 
 > Companion docs: `ACTIVITY_LOG.md` (what was done, by date) and `docs/UX_REVIEW_AND_BRANDING.md` (UI/UX review, naming and brand options).
 
-_Last updated: 10 Dec 2026, session 4 (Claude, MCP server). Read this first, then pick up at **§4 Next steps**._
+_Last updated: 10 Dec 2026, sessions 4 (MCP server) and 5 (landing page) (Claude). Read this first, then pick up at **§4 Next steps**._
 
 ## 1. Where things stand
 
@@ -92,6 +92,18 @@ At the end of session 1 it returned `supabase:false, paystack:false, license:tru
 - Cloud sync: IndexedDB is still the working copy; projects the user owns are mirrored to `public.projects` when signed in. Conflicts keep both copies. Guest/sample projects never upload.
 - Engine files used by the API must keep `.js` import specifiers (`npx tsc -p api/tsconfig.json` fails if one is missing).
 - The consent page shows whenever `?authorization_id=` is in the URL, so it works at `/oauth/consent` or under `/app/` after the landing-page move; the rewrite for `/oauth/consent` must reach the app's HTML.
+
+## 3e. Session 5 (10 Dec 2026): landing page, blog, SEO/AEO/GEO, analytics
+
+- **URLs changed.** `/` is now the public landing page (static HTML). The workspace moved to **`/app/`** (`app/index.html`). Vite builds both (`vite.config.ts` `rollupOptions.input`). `vercel.json` rewrites `/app/*` and `/oauth/consent` to `app/index.html`; there's no catch-all SPA rewrite any more, so unknown paths get `404.html`.
+- Follow-ups for the move: auth emails redirect to `/app/` (`authEngine.ts`), Paystack returns to `/app/?payment_ref=` (`api/paystack/initialize.ts`), manifest `start_url` is `/app/` (`id` stays `/` so installs keep their identity), service worker caches `/app/` as the shell, Tauri window `url` and Electron load `app/index.html`. Old links to `/` with `#access_token`, `?code=`, `?payment_ref=` and launches of an already-installed PWA are forwarded to `/app/` by `public/site/site.js`.
+- **Supabase Auth → URL Configuration:** add `https://surve-eta.vercel.app/app/` (and the custom domain's `/app/`) to Redirect URLs. Until then Supabase falls back to the Site URL and site.js forwards the tokens, so nothing breaks.
+- **Site generator:** `build/sitePlugin.ts` + `build/site/*` fill the `<!--@…-->` placeholders in `index.html` / `404.html` and emit `/blog/*`, `sitemap.xml`, `robots.txt` (AI crawlers explicitly allowed, `/app/` and `/api/` disallowed), `llms.txt` and `blog/rss.xml`. JSON-LD: Organization, WebSite, SoftwareApplication with NGN offers, FAQPage, BlogPosting, BreadcrumbList. Canonical/OG base URL = `VITE_SITE_URL` (default `https://surve-eta.vercel.app`).
+- **Blog:** 7 posts in `content/blog/` (traverse misclosure, back-computation, Minna↔WGS84, plots/acres, Title Deed Plan checklist, subdivision, offline + legacy data). Worked examples were computed, not invented.
+- **Images:** product screenshots in `public/landing/*.webp` (captured from the real app with the sample layout), `public/og.png` (1200×630). Photos are hotlinked from Unsplash (Unsplash License), credited on `/credits/` (linked from the footer; the user asked for no credits on the home page); the sandbox couldn't load images.unsplash.com, so **the three photos were chosen by their Unsplash descriptions and have not been looked at**: check them on the preview.
+- **Analytics:** Vercel Web Analytics and Speed Insights (`/_vercel/*` scripts on the static pages; `@vercel/analytics` + `@vercel/speed-insights` in `src/lib/analytics.ts` for the app, skipped on localhost/desktop). Both must be **enabled in the Vercel project** (Analytics tab, Speed Insights tab) or the scripts 404. No cookies, so no consent banner needed for these.
+- Not done (needs the user): Google Search Console and Bing Webmaster Tools verification + sitemap submission; GA4 or another third-party analytics (needs an ID and a CSP change).
+- App bugs seen while taking screenshots: the Traverse studio's angle inputs are too narrow to show 3 digits, and its "Load Benchmark Loop" sample gives an angular misclosure of −360020″ and 1:59 (sample data or angle-sum bug). The TDP sample header says "FCT Abuja" and "Oyo State" together.
 
 ## 5. Known gaps / future work
 

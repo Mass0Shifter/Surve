@@ -9,12 +9,24 @@ Land surveying, COGO, cadastral layout and Title Deed Plan suite (React + Vite +
 - **Billing:** Paystack checkout. Each payment is verified on the server and through a signed webhook before a plan is granted
 - **Offline field licences:** Ed25519-signed by the server and verified offline in the app
 
+## Site layout
+
+| Path | What it is |
+| --- | --- |
+| `/` | Public landing page (`index.html`, static HTML, no React) |
+| `/blog/`, `/blog/<slug>/` | Blog, generated at build time from `content/blog/*.md` |
+| `/app/` | The SealedPlan workspace (React app, `app/index.html` → `src/main.tsx`) |
+| `/sitemap.xml`, `/robots.txt`, `/llms.txt`, `/blog/rss.xml` | Generated at build time by `build/sitePlugin.ts` |
+
+The landing page and blog share `public/site/site.css` and `public/site/site.js`. Page fragments (header, footer, pricing, FAQ, JSON-LD) come from `build/site/templates.ts`; prices are read from `shared/pricing.ts`, FAQ and photo credits from `build/site/content.ts`. To add a blog post, add a Markdown file to `content/blog/` with the front matter used by the existing posts (`title`, `description`, `answer`, `problem`, `date`, `order`, `tags`).
+
 ## Local development
 
 ```bash
 npm ci
 cp .env.example .env.local   # fill in VITE_SUPABASE_URL / VITE_SUPABASE_ANON_KEY
-npm run dev                  # http://127.0.0.1:3000
+npm run dev                  # http://127.0.0.1:3000/app/ (workspace); landing at /
+npm run build && npx vite preview   # to see the blog, sitemap and llms.txt (generated at build)
 ```
 
 Without Supabase variables the app still runs. All drafting tools work offline on the free tier, and account features show a "not configured" notice.
