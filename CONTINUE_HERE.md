@@ -83,7 +83,7 @@ At the end of session 1 it returned `supabase:false, paystack:false, license:tru
 - Brand tokens (`--brand-*`, `--font-wordmark: Inter Tight`) at the top of `src/index.css`.
 - Deliberately unchanged: `nsurvey_*` storage keys, IndexedDB name, bundle/pack format ids, `.nsurv`/`.nsurvpack`, `NSURV-LIC2-` licence prefix, Tauri identifier `com.nsurvey.geomatics`.
 - Still to do by hand: CAC business-name search and IPO Nigeria trademark search for "SealedPlan" (both blocked for automated checks). Consider registering sealedplan.com / .ng / .com.ng and the social handles.
-- Next after the rebrand: review https://github.com/mendyx2/Land-Survey-Solutions (a staff-built app) and propose an absorption plan to the user before building.
+- Land-Survey-Solutions ("LS SOL", Flutter, staff-built) reviewed. Absorption plan (port PLFTRA/D'TRA as Quick traverse, BARC as Back-computation, quick area, Nigerian plot/acre units, unit and angle converters, history/share; 5 phases, 4-6 days) is in https://claude.ai/artifact/MwUjFGewU4P8aZrHhe3rMM. **Waiting for the user's approval before building.** Fix LS SOL's due-west bearing bug and closure snapping in the port.
 
 ## 5. Known gaps / future work
 
