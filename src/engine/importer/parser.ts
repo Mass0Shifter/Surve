@@ -1,4 +1,4 @@
-import { CoordinatePoint } from '../types';
+import { CoordinatePoint } from '../types.js';
 
 /**
  * Parses raw text content (CSV, TSV, space-delimited, SurvPack coordinate format)

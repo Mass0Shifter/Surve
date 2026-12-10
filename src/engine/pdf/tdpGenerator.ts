@@ -1,9 +1,9 @@
-import jsPDF from 'jspdf';
-import { CoordinatePoint, Parcel, ProjectMetadata } from '../types';
-import { computeParcel, computeExtents } from '../cogo';
-import { getDatumBeltName } from '../datums';
-import { determineCadastralSheets } from '../cadastral/sheetIndex';
-import { computeCollisionFreeLayout } from '../cadastral/collisionEngine';
+import { jsPDF } from 'jspdf';
+import { CoordinatePoint, Parcel, ProjectMetadata } from '../types.js';
+import { computeParcel, computeExtents } from '../cogo.js';
+import { getDatumBeltName } from '../datums.js';
+import { determineCadastralSheets } from '../cadastral/sheetIndex.js';
+import { computeCollisionFreeLayout } from '../cadastral/collisionEngine.js';
 
 export interface ParcelShadingStyle {
   fillColor?: string; // Hex color e.g. '#10b981'
@@ -760,10 +760,10 @@ export function generateTitleDeedPlanPDF(
     doc.text(fct.zonalSurveyorTitle || 'ZONAL LAND SURVEYOR', pageWidth / 2, headerY + 33, { align: 'center' });
 
   } else if (isShewingProperty) {
-    const client = (layout.clientName || selectedParcel?.ownerName || targetParcels[0]?.ownerName || 'MR. & MRS. TUNDE BAKARE').toUpperCase();
-    const loc1 = (layout.locationLocality || project.location || 'AT OFF OLD IFE ROAD, KUMAPAYI AREA, OLODO').toUpperCase();
-    const loc2 = (layout.locationLgaState || 'EGBEDA LOCAL GOVERNMENT, OYO STATE').toUpperCase();
-    const origin = layout.originDatumName || 'ORIGIN: - OYO SOUTH BEACON (OSB 12T) NATIONAL CADASTRAL DATUM';
+    const client = (layout.clientName || selectedParcel?.ownerName || targetParcels[0]?.ownerName || project.clientName || '______________________').toUpperCase();
+    const loc1 = (layout.locationLocality || project.location || '______________________').toUpperCase();
+    const loc2 = (layout.locationLgaState || '').toUpperCase();
+    const origin = layout.originDatumName || '';
 
     // Line 1: Header Title
     doc.setFont('helvetica', 'bold');
@@ -1899,7 +1899,7 @@ export function generateTitleDeedPlanPDF(
     doc.setFontSize(6.0);
     doc.setTextColor(51, 65, 85);
     const firmAddr = (layout.surveyorFirmAddress || project.surveyFirm || 'OFFICE ADDRESS / CONTACT').toUpperCase();
-    const firmPhone = layout.surveyorPhone || 'TEL: 0800-SURVEYOR';
+    const firmPhone = layout.surveyorPhone || (project.phone ? `TEL: ${project.phone}` : 'TEL: ____________');
     doc.text(firmAddr, outerX + col1W + 4, boxY + 10.5, { maxWidth: col2W - 8 });
     doc.text(firmPhone, outerX + col1W + 4, boxY + 18.0);
 

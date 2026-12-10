@@ -53,7 +53,22 @@ const STORAGE_KEY = 'nsurvey_project_state_v1';
 const AUTOSAVE_KEY = 'nsurvey_autosave_enabled';
 const HISTORY_LIMIT_KEY = 'nsurvey_history_limit';
 
+const OAuthConsentPage = React.lazy(() => import('./components/auth/OAuthConsentPage'));
+
+/** AI-agent sign-in (Supabase OAuth server sends the user here with ?authorization_id=…). */
 export const App: React.FC = () => {
+  const authorizationId = new URLSearchParams(window.location.search).get('authorization_id');
+  if (authorizationId) {
+    return (
+      <React.Suspense fallback={null}>
+        <OAuthConsentPage authorizationId={authorizationId} />
+      </React.Suspense>
+    );
+  }
+  return <WorkspaceApp />;
+};
+
+const WorkspaceApp: React.FC = () => {
   // Auto-Save & History Capacity Settings
   const [autoSaveEnabled, setAutoSaveEnabled] = useState<boolean>(() => {
     const saved = localStorage.getItem(AUTOSAVE_KEY);

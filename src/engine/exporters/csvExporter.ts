@@ -1,5 +1,5 @@
-import { CoordinatePoint, Parcel } from '../types';
-import { computeParcel } from '../cogo';
+import { CoordinatePoint, Parcel } from '../types.js';
+import { computeParcel } from '../cogo.js';
 
 /**
  * Exports coordinates list to standard CSV format.

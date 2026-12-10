@@ -1,5 +1,5 @@
-import { CoordinatePoint, Parcel, ProjectMetadata } from '../types';
-import { computeParcel } from '../cogo';
+import { CoordinatePoint, Parcel, ProjectMetadata } from '../types.js';
+import { computeParcel } from '../cogo.js';
 
 /**
  * Sanitizes strings for strict AutoCAD DXF R12/2000 ASCII compatibility.

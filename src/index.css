@@ -6082,3 +6082,21 @@ input.auth-input.no-icon,
   .fc-actions button { min-height: 40px; }
   .fc-prefix { max-width: none; flex: 1; }
 }
+
+/* ── AI agent sign-in (OAuth consent) ─────────────────────────────────────── */
+.oauth-consent { min-height: 100vh; display: grid; place-items: center; padding: 24px 16px; background: var(--bg-app); color: var(--text-main); font-family: var(--font-ui); }
+.oauth-consent-card { width: 100%; max-width: 480px; background: var(--bg-surface); border: 1px solid var(--border-subtle); border-radius: 14px; padding: 24px; display: grid; gap: 12px; }
+.oauth-consent-card h1 { font-size: 18px; line-height: 1.35; margin: 0; }
+.oauth-consent-card p { margin: 0; font-size: 14px; line-height: 1.5; }
+.oauth-consent-brand { display: flex; align-items: center; gap: 10px; font-family: var(--font-wordmark); font-weight: 700; font-size: 18px; }
+.oauth-consent-app { display: flex; gap: 12px; align-items: flex-start; }
+.oauth-consent-app img { border-radius: 8px; }
+.oauth-consent-muted { color: var(--text-muted); font-size: 13px !important; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.oauth-consent-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; font-size: 14px; }
+.oauth-consent-list li { display: flex; gap: 8px; align-items: flex-start; }
+.oauth-consent-list svg { color: var(--emerald); flex-shrink: 0; margin-top: 2px; }
+.oauth-consent-actions { display: flex; gap: 10px; justify-content: flex-end; margin-top: 4px; }
+.oauth-consent-actions button { min-height: 44px; padding: 0 18px; }
+.oauth-consent-error { color: var(--rose); display: flex; gap: 6px; align-items: center; font-size: 13px !important; }
+.oauth-consent .spin { animation: oauth-spin 1s linear infinite; }
+@keyframes oauth-spin { to { transform: rotate(360deg); } }

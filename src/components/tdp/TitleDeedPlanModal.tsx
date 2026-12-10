@@ -3300,10 +3300,10 @@ export const TitleDeedPlanModal: React.FC<TitleDeedPlanModalProps> = ({
                           </div>
                         );
                       } else if (tmpl === 'shewing_property' || layoutArrangement.preset === 'surcon_standard') {
-                        const client = (layoutArrangement.clientName || targetParcels[0]?.ownerName || 'MR. & MRS. TUNDE BAKARE').toUpperCase();
-                        const loc1 = (layoutArrangement.locationLocality || project.location || 'AT OFF OLD IFE ROAD, KUMAPAYI AREA, OLODO').toUpperCase();
-                        const loc2 = (layoutArrangement.locationLgaState || 'EGBEDA LOCAL GOVERNMENT, OYO STATE').toUpperCase();
-                        const origin = layoutArrangement.originDatumName || 'ORIGIN: - OYO SOUTH BEACON (OSB 12T) NATIONAL CADASTRAL DATUM';
+                        const client = (layoutArrangement.clientName || targetParcels[0]?.ownerName || project.clientName || '______________________').toUpperCase();
+                        const loc1 = (layoutArrangement.locationLocality || project.location || '______________________').toUpperCase();
+                        const loc2 = (layoutArrangement.locationLgaState || '').toUpperCase();
+                        const origin = layoutArrangement.originDatumName || '';
                         return (
                           <div className="tdp-plan-header" style={{ textAlign: 'center', padding: '6px 10px 4px', borderBottom: 'none' }}>
                             <div style={{ fontSize: '10.5px', fontWeight: 'bold', letterSpacing: '0.06em', color: '#0f172a', textTransform: 'uppercase' }}>

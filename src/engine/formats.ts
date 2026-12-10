@@ -1,5 +1,5 @@
-import { formatAreaIn } from './landUnits';
-import { DMSAngle } from './types';
+import { formatAreaIn } from './landUnits.js';
+import { DMSAngle } from './types.js';
 
 /**
  * Converts decimal degrees to DMS structure (Degrees, Minutes, Seconds).

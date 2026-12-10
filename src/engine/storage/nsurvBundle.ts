@@ -3,7 +3,7 @@
  * Provides comprehensive JSON compression, metadata preservation, and validation.
  */
 
-import { ProjectMetadata, CoordinatePoint, Parcel, CadLayers, TdpProjectConfig } from '../types';
+import { ProjectMetadata, CoordinatePoint, Parcel, CadLayers, TdpProjectConfig } from '../types.js';
 
 export const NSURV_BUNDLE_VERSION = '1.0.0';
 
