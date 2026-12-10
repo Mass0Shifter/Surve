@@ -418,7 +418,7 @@ export const MenuBar: React.FC<MenuBarProps> = ({
             <div className="menu-dropdown-item" onClick={() => handleAction(onOpenCogo)}>
               <div className="menu-item-left">
                 <Calculator size={14} className="text-emerald" />
-                <span>COGO Coordinate Geometry &amp; Inversing Studio</span>
+                <span>Field Calculator (traverse, back-calc, area, units)</span>
               </div>
             </div>
 

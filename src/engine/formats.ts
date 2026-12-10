@@ -1,3 +1,4 @@
+import { formatAreaIn } from './landUnits';
 import { DMSAngle } from './types';
 
 /**
@@ -77,9 +78,9 @@ export function formatMetric(val: number, decimals: number = 3): string {
 /**
  * Formats an area in Square Metres and Hectares.
  */
-export function formatArea(sqMeters: number): { sqMetersStr: string; hectaresStr: string } {
+export function formatArea(sqMeters: number): { sqMetersStr: string; hectaresStr: string; acresStr: string; plotsStr: string } {
   const sqMetersStr = sqMeters.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' sq.m';
   const hectares = sqMeters / 10000;
   const hectaresStr = hectares.toFixed(4) + ' Ha';
-  return { sqMetersStr, hectaresStr };
+  return { sqMetersStr, hectaresStr, acresStr: formatAreaIn(sqMeters, 'acre'), plotsStr: formatAreaIn(sqMeters, 'plot') };
 }

@@ -148,11 +148,12 @@ export const Toolbar: React.FC<ToolbarProps> = ({
         <div className="tool-group tg-shortcuts">
           <button
             className="tool-btn"
-            title="Open COGO Inversing & Forward Calculator"
+            title="Field Calculator: traverse, back-calc, inverse, area, units, angles"
+            aria-label="Open Field Calculator"
             onClick={onOpenCogo}
           >
             <Compass size={15} className="text-emerald" />
-            <span className="tool-btn-label">COGO</span>
+            <span className="tool-btn-label">Calc</span>
           </button>
 
           <button

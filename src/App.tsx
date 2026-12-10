@@ -8,7 +8,6 @@ import { CadCanvas } from './components/cad/CadCanvas';
 import { CoordinateTable } from './components/tables/CoordinateTable';
 import { ParcelInspector } from './components/panels/ParcelInspector';
 import { LayerManager } from './components/panels/LayerManager';
-import { CogoCalculator } from './components/panels/CogoCalculator';
 import { FeatureId, hasFeatureAccess } from './engine/subscription/featureGating';
 import { UserProfile } from './engine/auth/authTypes';
 import { Organization } from './engine/organization/orgTypes';
@@ -25,6 +24,7 @@ import { lazyWhenOpen } from './lib/lazyModal';
 import type { PaymentNotice } from './components/subscription/SubscriptionStudioModal';
 
 // Studios and dialogs are code-split: each downloads the first time it is opened.
+const FieldCalculatorModal = lazyWhenOpen(() => import('./components/fieldcalc/FieldCalculatorModal').then(m => ({ default: m.FieldCalculatorModal })));
 const HistoryModal = lazyWhenOpen(() => import('./components/panels/HistoryModal').then(m => ({ default: m.HistoryModal })));
 const BeaconRenumberModal = lazyWhenOpen(() => import('./components/panels/BeaconRenumberModal').then(m => ({ default: m.BeaconRenumberModal })));
 const TitleDeedPlanModal = lazyWhenOpen(() => import('./components/tdp/TitleDeedPlanModal').then(m => ({ default: m.TitleDeedPlanModal })));
@@ -906,7 +906,7 @@ export const App: React.FC = () => {
     : mobilePanel === 'tools' ? 'Tools & Studios'
     : '';
   const mobileTools: { label: string; icon: React.ReactNode; run: () => void }[] = [
-    { label: 'COGO Calculator', icon: <Sigma size={22} />, run: () => setIsCogoOpen(true) },
+    { label: 'Field Calculator', icon: <Sigma size={22} />, run: () => setIsCogoOpen(true) },
     { label: 'Traverse', icon: <Compass size={22} />, run: () => checkFeatureOrRun('TRAVERSE_BALANCING', () => setIsTraverseOpen(true)) },
     { label: 'Leveling', icon: <Gauge size={22} />, run: () => checkFeatureOrRun('LEVELING_STUDIO', () => setIsLevelingOpen(true)) },
     { label: 'Setting Out', icon: <Crosshair size={22} />, run: () => checkFeatureOrRun('SETOUT_STAKING', () => setIsSetoutOpen(true)) },
@@ -1237,11 +1237,13 @@ export const App: React.FC = () => {
         </>
       )}
 
-      {/* Quick COGO Modal */}
-      <CogoCalculator
+      {/* Field Calculator: quick traverse, back-computation, inverse, area, units, angles (absorbed from LS SOL) */}
+      <FieldCalculatorModal
         points={points}
+        projectCode={project.code}
         isOpen={isCogoOpen}
         onClose={() => setIsCogoOpen(false)}
+        onSaveToMap={(pts, plotName) => handleInjectTraverse(pts, plotName)}
       />
 
       {/* History & Version Control Timeline Modal */}

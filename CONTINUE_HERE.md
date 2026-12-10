@@ -83,7 +83,7 @@ At the end of session 1 it returned `supabase:false, paystack:false, license:tru
 - Brand tokens (`--brand-*`, `--font-wordmark: Inter Tight`) at the top of `src/index.css`.
 - Deliberately unchanged: `nsurvey_*` storage keys, IndexedDB name, bundle/pack format ids, `.nsurv`/`.nsurvpack`, `NSURV-LIC2-` licence prefix, Tauri identifier `com.nsurvey.geomatics`.
 - Still to do by hand: CAC business-name search and IPO Nigeria trademark search for "SealedPlan" (both blocked for automated checks). Consider registering sealedplan.com / .ng / .com.ng and the social handles.
-- Land-Survey-Solutions ("LS SOL", Flutter, staff-built) reviewed. Absorption plan (port PLFTRA/D'TRA as Quick traverse, BARC as Back-computation, quick area, Nigerian plot/acre units, unit and angle converters, history/share; 5 phases, 4-6 days) is in https://claude.ai/artifact/MwUjFGewU4P8aZrHhe3rMM. **Waiting for the user's approval before building.** Fix LS SOL's due-west bearing bug and closure snapping in the port.
+- LS SOL (staff Flutter app, github.com/mendyx2/Land-Survey-Solutions) absorbed as the **Field Calculator** (`src/components/fieldcalc/`, engines in `src/engine/fieldcalc/fieldCalc.ts` and `src/engine/landUnits.ts`). Opened from Tools, the toolbar "Calc" button and the phone Tools grid; not gated. Plot size setting lives in the Units tab (localStorage `nsurvey_plot_size_sqm`). History is per device (`nsurvey_fieldcalc_history_v1`). Tests: `npm test` (Vitest). Plan doc: https://claude.ai/artifact/MwUjFGewU4P8aZrHhe3rMM.
 
 ## 5. Known gaps / future work
 
@@ -92,7 +92,7 @@ At the end of session 1 it returned `supabase:false, paystack:false, license:tru
 - No auto-renew: plans are one-off payments for 30 or 365 days. Paystack Subscriptions/Plans could add recurring billing, and expiry reminder emails aren't built yet.
 - Prices are NGN only. The USD figures in `shared/pricing.ts` are informational.
 - Feature gating runs client-side, as in any SPA. Server-enforced items are billing, orgs/seats and licence issuing.
-- There is no automated test suite yet. Adding Vitest for `engine/*` (COGO, traverse, datum maths) would be worthwhile.
+- Vitest is set up (`npm test`) but only covers the Field Calculator engines. Extend it to `engine/*` (COGO, traverse, datum maths).
 - `npm audit` shows one low dev-only `esbuild` advisory (Windows dev server).
 - Tauri/Electron desktop builds need the same `VITE_*` vars at build time. Not tested this session.
 

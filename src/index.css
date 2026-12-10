@@ -6047,3 +6047,28 @@ input.auth-input.no-icon,
     scroll-behavior: auto !important;
   }
 }
+
+/* ── Field Calculator ─────────────────────────────────────────── */
+.fc-modal { width: 760px; max-width: calc(100vw - 24px); }
+.fc-tabs { overflow-x: auto; flex-wrap: nowrap; }
+.fc-tabs .cogo-tab-btn { white-space: nowrap; }
+.fc-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; margin: 10px 0; }
+.fc-check { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--text-muted); }
+.fc-table input { width: 100%; min-width: 90px; font-family: var(--font-mono); font-size: 13px; }
+.fc-table td, .fc-table th { font-size: 12px; white-space: nowrap; }
+.fc-scroll { overflow-x: auto; margin: 10px 0; }
+.fc-textarea { width: 100%; font-family: var(--font-mono); font-size: 13px; background: var(--bg-input); color: var(--text-main); border: 1px solid var(--border-strong); border-radius: 6px; padding: 8px; }
+.fc-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px; }
+.fc-actions button { display: inline-flex; align-items: center; gap: 6px; }
+.fc-note { font-size: 12px; color: var(--emerald); }
+.fc-area { margin-top: 8px; }
+.fc-h { font-size: 13px; font-weight: 600; color: var(--text-main); margin: 16px 0 8px; }
+.fc-h:first-child { margin-top: 0; }
+.fc-prefix { max-width: 180px; margin: 0; }
+.fc-unit-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 12px; margin-top: 6px; }
+.fc-unit-grid .result-val-large { font-size: 18px; font-family: var(--font-mono); }
+.fc-history { list-style: none; display: flex; flex-direction: column; gap: 8px; }
+.fc-history li { background: var(--bg-input); border: 1px solid var(--border-subtle); border-radius: 8px; padding: 10px 12px; }
+.fc-history-head { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; font-size: 13px; }
+.fc-history-head span { color: var(--text-muted); font-size: 11px; }
+.fc-history-body { margin-top: 6px; font-family: var(--font-mono); font-size: 12px; color: var(--text-muted); white-space: pre-wrap; }
