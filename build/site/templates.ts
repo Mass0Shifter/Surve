@@ -1,5 +1,5 @@
 import { PRICING, TIER_LABEL } from '../../shared/pricing';
-import { PHOTOS, SITE, escapeHtml, photoCredit, type Post } from './content';
+import { PHOTOS, SITE, escapeHtml, photoCredit, type Photo, type Post } from './content';
 
 const naira = (n: number) => '₦' + n.toLocaleString('en-NG');
 
@@ -79,12 +79,6 @@ export function header(active: 'home' | 'blog' | 'none' = 'none'): string {
 }
 
 export function footer(posts: Post[]): string {
-  const credits = Object.values(PHOTOS)
-    .map((p) => {
-      const c = photoCredit(p);
-      return `<a href="${c.page}" rel="noopener">${escapeHtml(p.alt.split(':')[0])}</a> by <a href="${c.author}" rel="noopener">${escapeHtml(p.author)}</a>`;
-    })
-    .join('; ');
   return `<footer class="site-footer">
     <div class="wrap">
       <div class="cols">
@@ -116,7 +110,7 @@ export function footer(posts: Post[]): string {
           </ul>
         </div>
       </div>
-      <p class="credits">© ${new Date().getFullYear()} ${SITE.org}. Product images are real screenshots of SealedPlan. Photos from Unsplash: ${credits}.</p>
+      <p class="credits">© ${new Date().getFullYear()} ${SITE.org}. <a href="/credits/">Credits</a></p>
     </div>
   </footer>`;
 }
@@ -440,5 +434,37 @@ export function rss(site: string, posts: Post[]): string {
 ${items}
 </channel>
 </rss>
+`;
+}
+
+export function creditsPage(site: string, posts: Post[]): string {
+  const rows = (Object.values(PHOTOS) as Photo[])
+    .map((p) => {
+      const c = photoCredit(p);
+      return `<li><a href="${c.page}" rel="noopener">${escapeHtml(p.alt)}</a>, photo by <a href="${c.author}" rel="noopener">${escapeHtml(p.author)}</a> on Unsplash${p.place ? ` (${escapeHtml(p.place)})` : ''}.</li>`;
+    })
+    .join('\n          ');
+  return `<!DOCTYPE html>
+<html lang="en">
+  <head>
+    ${head({ site, title: 'Credits | SealedPlan', description: 'Credits for the photographs used on the SealedPlan website.', path: '/credits/' })}
+  </head>
+  <body>
+  ${header('none')}
+  <main id="main" class="article">
+    <div class="wrap">
+      <p class="label">Credits</p>
+      <h1>Photo credits</h1>
+      <p class="summary">Product images on this site are real screenshots of SealedPlan. The photographs come from Unsplash and are used under the Unsplash License. Thank you to the photographers.</p>
+      <div class="prose">
+        <ul>
+          ${rows}
+        </ul>
+      </div>
+    </div>
+  </main>
+  ${footer(posts)}
+  </body>
+</html>
 `;
 }

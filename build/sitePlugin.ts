@@ -1,10 +1,11 @@
 import type { Plugin } from 'vite';
 import { resolve } from 'node:path';
 import { PRICING } from '../shared/pricing';
-import { FAQ, PHOTOS, SITE, escapeHtml, loadPosts, photoCredit, photoImg, type Photo, type Post } from './site/content';
+import { FAQ, PHOTOS, SITE, escapeHtml, loadPosts, photoImg, type Photo, type Post } from './site/content';
 import {
   articlePage,
   blogIndexPage,
+  creditsPage,
   faqLd,
   footer,
   head,
@@ -48,10 +49,8 @@ export function sitePlugin(siteUrl: string, root: string): Plugin {
         if (isApp) return html.split('__SITE_URL__').join(site);
         const photo = (key: keyof typeof PHOTOS, ratio: [number, number], sizes: string, cls = '', eager = false) => {
           const p: Photo = PHOTOS[key];
-          const c = photoCredit(p);
           return `<figure class="photo ${cls}">
             ${photoImg(p, ratio, sizes, eager)}
-            <figcaption><span>${escapeHtml(p.place ? `${p.place}` : 'Field work')}</span><span>Photo: <a href="${c.author}" rel="noopener">${escapeHtml(p.author)}</a> / <a href="${c.page}" rel="noopener">Unsplash</a></span></figcaption>
           </figure>`;
         };
         const parts: Record<string, string> = {
@@ -84,11 +83,13 @@ export function sitePlugin(siteUrl: string, root: string): Plugin {
       for (const p of posts) emit(`blog/${p.slug}/index.html`, articlePage(site, p, posts));
       emit('blog/index.html', blogIndexPage(site, posts));
       emit('blog/rss.xml', rss(site, posts));
+      emit('credits/index.html', creditsPage(site, posts));
 
       const today = new Date().toISOString().slice(0, 10);
       const urls: [string, string, string][] = [
         ['/', today, '1.0'],
         ['/blog/', posts[0]?.updated || posts[0]?.date || today, '0.8'],
+        ['/credits/', today, '0.2'],
         ...posts.map((p): [string, string, string] => [`/blog/${p.slug}/`, p.updated || p.date, '0.7'])
       ];
       emit(
