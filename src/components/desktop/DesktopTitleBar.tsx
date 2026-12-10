@@ -5,7 +5,7 @@ import {
   toggleMaximizeWindow,
   closeWindow
 } from '../../engine/desktop/desktopBridge';
-import { Minus, Square, X, Compass } from 'lucide-react';
+import { Minus, Square, X } from 'lucide-react';
 import { ProjectMetadata } from '../../engine/types';
 
 interface DesktopTitleBarProps {
@@ -23,7 +23,7 @@ export const DesktopTitleBar: React.FC<DesktopTitleBarProps> = ({ project, force
       {/* Left: App Brand & Icon */}
       <div className="desktop-titlebar-left" data-tauri-drag-region>
         <div className="desktop-app-icon">
-          <Compass size={14} className="text-cyan" />
+          <img src="/icons/icon.svg" width={16} height={16} alt="" aria-hidden="true" />
         </div>
         <span className="desktop-app-title">SealedPlan</span>
         <span className="desktop-app-edition">Desktop v1.0.0</span>

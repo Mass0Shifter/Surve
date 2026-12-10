@@ -116,6 +116,12 @@ body {
   gap: 10px;
 }
 
+.brand-mark {
+  display: block;
+  border-radius: 6px;
+  flex-shrink: 0;
+}
+
 .brand-text {
   display: flex;
   align-items: baseline;

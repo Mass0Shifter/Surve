@@ -1,8 +1,8 @@
-# CONTINUE HERE — NSurvey (Surve) progress report & resume point
+# CONTINUE HERE — SealedPlan (repo Surve, formerly NSurvey) progress report & resume point
 
 > Companion docs: `ACTIVITY_LOG.md` (what was done, by date) and `docs/UX_REVIEW_AND_BRANDING.md` (UI/UX review, naming and brand options).
 
-_Last updated: 10 Dec 2026 (Claude). Read this first, then pick up at **§4 Next steps**._
+_Last updated: 10 Dec 2026, session 3 (Claude). Read this first, then pick up at **§4 Next steps**._
 
 ## 1. Where things stand
 
@@ -73,8 +73,17 @@ At the end of session 1 it returned `supabase:false, paystack:false, license:tru
 - Canvas touch gestures in `src/components/cad/CadCanvas.tsx` (pinch, pan, tap with a 22 px hit radius; `userMovedRef` stops auto re-fit after the user moves the map).
 - PWA: `public/manifest.webmanifest`, `public/icons/*`, service worker generated at build time by `build/swPlugin.ts` (precaches every built file; network-first for pages, cache-first for assets; never caches `/api`). Registered in `src/main.tsx` for production builds only.
 - Removed the stale "Sandbox mode" text from the upgrade prompt; the header "Pro" badge shows only for paid users; focus-visible and reduced-motion CSS added.
-- UI/UX review + naming/branding options doc: https://claude.ai/artifact/K5mJcJWkK3FcF23RvGCtoB. **The name is undecided**, so the app still says "NSurvey". Recommended: BeaconPlan. Don't rename until the user picks a name.
+- UI/UX review + naming/branding options doc: https://claude.ai/artifact/K5mJcJWkK3FcF23RvGCtoB.
 - The Vercel team now shows as "Nacham Hostings" (same project id).
+
+## 3c. Session 3 (10 Dec 2026): name check and rebrand to SealedPlan
+
+- BeaconPlan screened as risky; user chose **SealedPlan** after a second round. Tagline "From field book to sealed plan." Plans shown as **Free / Pro / Firm** (`TIER_LABEL` in `shared/pricing.ts`; tier codes unchanged).
+- Logo A (beacon pillar, crosshair on the top face): `public/icons/icon.svg`, `maskable.svg`, PNGs, `app-icon.svg`, and `src-tauri/icons/*` (regenerated with `npx tauri icon`). Header and desktop title bar use the icon.
+- Brand tokens (`--brand-*`, `--font-wordmark: Inter Tight`) at the top of `src/index.css`.
+- Deliberately unchanged: `nsurvey_*` storage keys, IndexedDB name, bundle/pack format ids, `.nsurv`/`.nsurvpack`, `NSURV-LIC2-` licence prefix, Tauri identifier `com.nsurvey.geomatics`.
+- Still to do by hand: CAC business-name search and IPO Nigeria trademark search for "SealedPlan" (both blocked for automated checks). Consider registering sealedplan.com / .ng / .com.ng and the social handles.
+- Next after the rebrand: review https://github.com/mendyx2/Land-Survey-Solutions (a staff-built app) and propose an absorption plan to the user before building.
 
 ## 5. Known gaps / future work
 

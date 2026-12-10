@@ -8,7 +8,7 @@ import { generateDXF } from '../../engine/exporters/dxfExporter';
 import { exportCoordinatesToCSV, downloadFile } from '../../engine/exporters/csvExporter';
 import { MenuBar } from './MenuBar';
 import { TIER_LABEL } from '../../../shared/pricing';
-import { Compass, Settings, Save, Globe, User, LogOut, Crown, ChevronDown, Building2, Plus, FolderKanban, Menu, X } from 'lucide-react';
+import { Settings, Save, Globe, User, LogOut, Crown, ChevronDown, Building2, Plus, FolderKanban, Menu, X } from 'lucide-react';
 
 interface HeaderProps {
   project: ProjectMetadata;
@@ -160,7 +160,7 @@ export const Header: React.FC<HeaderProps> = ({
           {mobileMenuOpen ? <X size={20} /> : <Menu size={20} />}
         </button>
         <div className="brand-logo">
-          <Compass size={20} className="text-emerald" aria-hidden="true" />
+          <img src="/icons/icon.svg" width={26} height={26} alt="" aria-hidden="true" className="brand-mark" />
           <div className="brand-text">
             <span className="brand-title">Sealed<span className="brand-title-accent">Plan</span></span>
             {currentUser && currentUser.subscriptionTier !== 'COMMUNITY' && (

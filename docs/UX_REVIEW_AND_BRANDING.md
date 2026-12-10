@@ -67,6 +67,8 @@ Still open:
 
 ## Naming
 
+> **Decision (10 Dec 2026): SealedPlan.** BeaconPlan was screened and came out risky (beaconplan.com is a live US product called "Beacon"). After a second round, SealedPlan was clean on every check run: .com, .ng and .com.ng free, no WIPO marks, X/Instagram/TikTok handles free. CAC and IPO Nigeria still need a manual check. Tagline: "From field book to sealed plan." Logo: option A, the beacon pillar with a crosshair. The text below is the original review, kept for reference.
+
 Recommendation: **BeaconPlan**. It names the two things Nigerian surveyors handle every day, beacons and the survey plan, and a quick web scan found no surveying product using it.
 
 The current names have three problems:
@@ -91,7 +93,7 @@ Keep the dark, precise CAD look users already see. Give it one owned symbol (the
 
 **Logo.** A survey beacon seen from the side: a short tapered concrete pillar, with a crosshair on its top face for the coordinate point. It works as a 16 px icon and on a printed plan. Today's crosshair icon can stay as the in-app map cursor.
 
-**Architecture.** "BeaconPlan by Nacham Tech". Plans become Free, Pro and Firm, shown as a badge, never as part of the product name.
+**Architecture.** "SealedPlan by Nacham Tech" (originally proposed as BeaconPlan). Plans become Free, Pro and Firm, shown as a badge, never as part of the product name.
 
 | Colour | Hex | Use |
 | --- | --- | --- |
@@ -116,8 +118,8 @@ Keep the dark, precise CAD look users already see. Give it one owned symbol (the
 
 Decisions needed:
 
-- [ ] Pick the name (or ask for another round), then run the CAC, trademark, domain and app-store checks.
-- [ ] Choose a tagline.
+- [x] Pick the name: SealedPlan. Domain, WIPO, app-store and social checks done; CAC and IPO Nigeria still to do by hand.
+- [x] Choose a tagline: "From field book to sealed plan."
 - [ ] Agree the free tier: compute in every studio, lock only export, print and seal stamping (finding 3).
 
 Work that can start without those decisions:
@@ -125,4 +127,4 @@ Work that can start without those decisions:
 - [ ] Group and rename the studios (finding 1) and unify terms (finding 7).
 - [ ] Raise minimum text sizes and add the missing accessibility labels (findings 5 and 6).
 - [ ] First-run panel (finding 2) and map label presets (finding 4).
-- [ ] Once the name is chosen: logo, icons, manifest, page title and wordmark swap across the app.
+- [x] Logo, icons, manifest, page title and wordmark swapped across the app.
