@@ -1,10 +1,11 @@
 import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
-import { CoordinatePoint, Parcel, ProjectMetadata, NigerianGridBelt } from '../../engine/types';
+import { CoordinatePoint, Parcel, ProjectMetadata, NigerianGridBelt, SiteFeature } from '../../engine/types';
 import {
   reprojectProjectPointsToWGS84,
   reprojectParcelsToWGS84,
+  reprojectFeaturesToWGS84,
   computeGisExtents,
   generateProjectGeoJson,
   generateProjectKml,
@@ -73,6 +74,7 @@ interface EarthViewStudioModalProps {
   parcels: Parcel[];
   selectedParcelId: string | null;
   onSelectParcel: (id: string | null) => void;
+  features?: SiteFeature[];
 }
 
 export const EarthViewStudioModal: React.FC<EarthViewStudioModalProps> = ({
@@ -82,7 +84,8 @@ export const EarthViewStudioModal: React.FC<EarthViewStudioModalProps> = ({
   points,
   parcels,
   selectedParcelId,
-  onSelectParcel
+  onSelectParcel,
+  features = []
 }) => {
   // Map Container & Instance Refs
   const mapContainerRef = useRef<HTMLDivElement | null>(null);
@@ -139,6 +142,8 @@ export const EarthViewStudioModal: React.FC<EarthViewStudioModalProps> = ({
   const geoParcels = useMemo(() => {
     return reprojectParcelsToWGS84(parcels, geoPointsMap);
   }, [parcels, geoPointsMap]);
+
+  const geoFeatures = useMemo(() => reprojectFeaturesToWGS84(features, geoPointsMap), [features, geoPointsMap]);
 
   const extents = useMemo(() => {
     return computeGisExtents(geoPoints);
@@ -259,9 +264,23 @@ export const EarthViewStudioModal: React.FC<EarthViewStudioModalProps> = ({
       }
     }
 
+    // 1b. Site features (buildings, rocks…)
+    if (showParcels) {
+      for (const f of geoFeatures) {
+        const layer = f.geometry === 'point'
+          ? L.circleMarker(f.coordinates[0], { radius: 6, color: f.color, weight: 2, fillColor: f.color, fillOpacity: 0.35 })
+          : f.geometry === 'polyline'
+            ? L.polyline(f.coordinates, { color: f.color, weight: 2.5 })
+            : L.polygon(f.coordinates, { color: f.color, weight: 2, fillColor: f.color, fillOpacity: 0.25 });
+        layer.bindTooltip(`${f.name} (${f.kindLabel})`, { sticky: true, className: 'gis-tooltip' });
+        group.addLayer(layer);
+      }
+    }
+
     // 2. Render Beacons
     if (showBeacons) {
       for (const pt of geoPoints) {
+        if (pt.role === 'detail') continue;
         const marker = L.circleMarker([pt.lat, pt.lon], {
           radius: pt.isControl ? 7 : 5,
           fillColor: pt.isControl ? '#eab308' : '#ef4444',
@@ -317,7 +336,7 @@ export const EarthViewStudioModal: React.FC<EarthViewStudioModalProps> = ({
         }
       }
     }
-  }, [geoParcels, geoPoints, showParcels, showBeacons, showBeaconLabels, showBearings, selectedParcelId, onSelectParcel]);
+  }, [geoParcels, geoPoints, geoFeatures, showParcels, showBeacons, showBeaconLabels, showBearings, selectedParcelId, onSelectParcel]);
 
   // Zoom to Fit All Points
   const handleFitExtents = useCallback(() => {
@@ -338,7 +357,7 @@ export const EarthViewStudioModal: React.FC<EarthViewStudioModalProps> = ({
 
   // Export GeoJSON
   const handleExportGeoJson = () => {
-    const jsonStr = generateProjectGeoJson(geoPoints, geoParcels, project.title || 'Cadastral Survey');
+    const jsonStr = generateProjectGeoJson(geoPoints, geoParcels, project.title || 'Cadastral Survey', geoFeatures);
     const blob = new Blob([jsonStr], { type: 'application/geo+json' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
@@ -350,7 +369,7 @@ export const EarthViewStudioModal: React.FC<EarthViewStudioModalProps> = ({
 
   // Export KML
   const handleExportKml = () => {
-    const kmlStr = generateProjectKml(geoPoints, geoParcels, project.title || 'Cadastral Survey');
+    const kmlStr = generateProjectKml(geoPoints, geoParcels, project.title || 'Cadastral Survey', geoFeatures);
     const blob = new Blob([kmlStr], { type: 'application/vnd.google-earth.kml+xml' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');

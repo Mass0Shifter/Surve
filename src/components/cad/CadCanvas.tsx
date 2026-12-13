@@ -1,5 +1,7 @@
 import React, { useRef, useEffect, useState, useCallback, useMemo } from 'react';
-import { CoordinatePoint, Parcel, CadLayers, CadTool, SetoutOverlay, AlignmentOverlay } from '../../engine/types';
+import { CoordinatePoint, Parcel, CadLayers, CadTool, SetoutOverlay, AlignmentOverlay, SiteFeature } from '../../engine/types';
+import { isDetailPoint, featureLayerOn } from '../../engine/features/siteFeatures';
+import { drawFeatures, drawDetailPoint, hitTestFeature } from './featureRender';
 import { computeParcel, computeExtents } from '../../engine/cogo';
 import { decimalToDMS } from '../../engine/formats';
 import { buildDTM, DTMPoint } from '../../engine/dtm/dtmEngine';
@@ -18,6 +20,14 @@ interface CadCanvasProps {
   onCursorMove: (easting: number, northing: number) => void;
   setoutOverlay?: SetoutOverlay | null;
   alignmentOverlay?: AlignmentOverlay | null;
+  /** Site features (buildings, rocks…), drawn between plots and beacons. */
+  features?: SiteFeature[];
+  selectedFeatureId?: string | null;
+  onSelectFeature?: (id: string | null) => void;
+  /** Vertices of the feature being drawn with the draw_feature tool. */
+  drawFeatureIds?: string[];
+  /** draw_feature click: snapped existing point id, or null for an empty spot. */
+  onDrawFeatureClick?: (easting: number, northing: number, snappedPointId: string | null) => void;
 }
 
 export const CadCanvas: React.FC<CadCanvasProps> = ({
@@ -32,7 +42,12 @@ export const CadCanvas: React.FC<CadCanvasProps> = ({
   onAddPointAtCoord,
   onCursorMove,
   setoutOverlay = null,
-  alignmentOverlay = null
+  alignmentOverlay = null,
+  features = [],
+  selectedFeatureId = null,
+  onSelectFeature,
+  drawFeatureIds = [],
+  onDrawFeatureClick
 }) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -326,10 +341,41 @@ export const CadCanvas: React.FC<CadCanvasProps> = ({
       }
     }
 
+    // 2.5 Site features (buildings, rocks, trees…) and the feature being drawn
+    drawFeatures(ctx, features, points, worldToScreen, layers, { selectedFeatureId });
+    if (activeTool === 'draw_feature' && drawFeatureIds.length) {
+      const pm = new Map(points.map(p => [p.id, p]));
+      const scr = drawFeatureIds.map(id => pm.get(id)).filter(Boolean).map(p => worldToScreen(p!.easting, p!.northing));
+      ctx.save();
+      ctx.strokeStyle = '#fbbf24';
+      ctx.lineWidth = 2;
+      ctx.setLineDash([5, 4]);
+      ctx.beginPath();
+      scr.forEach((p, i) => (i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)));
+      if (currentMouseWorld) {
+        const m = worldToScreen(currentMouseWorld.easting, currentMouseWorld.northing);
+        ctx.lineTo(m.x, m.y);
+      }
+      ctx.stroke();
+      ctx.setLineDash([]);
+      scr.forEach(p => { ctx.beginPath(); ctx.arc(p.x, p.y, 5, 0, Math.PI * 2); ctx.fillStyle = '#fbbf24'; ctx.fill(); });
+      ctx.restore();
+    }
+
+    // 2.6 Detail points (feature corners): small grey squares, labels off by default
+    if (featureLayerOn(layers, 'detailPoints')) {
+      const showLbl = featureLayerOn(layers, 'detailPointLabels');
+      for (const pt of points) {
+        if (pt.hidden || !isDetailPoint(pt)) continue;
+        const scr = worldToScreen(pt.easting, pt.northing);
+        drawDetailPoint(ctx, pt, scr.x, scr.y, pt.id === selectedPointId, showLbl);
+      }
+    }
+
     // 3. Draw Beacons
     if (layers.beacons) {
       for (const pt of points) {
-        if (pt.hidden) continue;
+        if (pt.hidden || isDetailPoint(pt)) continue;
         const scr = worldToScreen(pt.easting, pt.northing);
         const isSelected = pt.id === selectedPointId;
         const isControl = pt.isControl;
@@ -657,7 +703,10 @@ export const CadCanvas: React.FC<CadCanvasProps> = ({
     screenToWorld,
     dtmResult,
     setoutOverlay,
-    alignmentOverlay
+    alignmentOverlay,
+    features,
+    selectedFeatureId,
+    drawFeatureIds
   ]);
 
   // Mouse Interaction Handlers
@@ -710,6 +759,19 @@ export const CadCanvas: React.FC<CadCanvasProps> = ({
         return false;
       }
 
+      if (activeTool === 'draw_feature') {
+        let snapped: CoordinatePoint | null = null;
+        let bestD = hitRadius;
+        for (const p of points) {
+          if (p.hidden) continue;
+          const scr = worldToScreen(p.easting, p.northing);
+          const d = Math.hypot(scr.x - clickX, scr.y - clickY);
+          if (d <= bestD) { bestD = d; snapped = p; }
+        }
+        onDrawFeatureClick?.(world.easting, world.northing, snapped?.id ?? null);
+        return false;
+      }
+
       // Check point selection
       let clickedPointId: string | null = null;
       for (const p of points) {
@@ -724,6 +786,15 @@ export const CadCanvas: React.FC<CadCanvasProps> = ({
       if (clickedPointId) {
         onSelectPoint(clickedPointId);
         return false;
+      }
+
+      // Site feature selection (outline or inside)
+      if (onSelectFeature && features.length && featureLayerOn(layers, 'features')) {
+        const fid = hitTestFeature(features, points, worldToScreen, clickX, clickY, hitRadius);
+        if (fid) {
+          onSelectFeature(fid);
+          return false;
+        }
       }
 
       // Check parcel selection
@@ -744,6 +815,7 @@ export const CadCanvas: React.FC<CadCanvasProps> = ({
       onSelectParcel(clickedParcelId);
       if (!clickedParcelId) {
         onSelectPoint(null);
+        onSelectFeature?.(null);
       }
       return true;
     }
@@ -862,7 +934,7 @@ export const CadCanvas: React.FC<CadCanvasProps> = ({
     const world = screenToWorld(mouseX, mouseY);
     onCursorMove(world.easting, world.northing);
 
-    if (activeTool === 'measure') {
+    if (activeTool === 'measure' || activeTool === 'draw_feature') {
       const snap = findSnapBeacon(mouseX, mouseY);
       setCurrentMouseWorld(snap ? { easting: snap.easting, northing: snap.northing } : world);
     }

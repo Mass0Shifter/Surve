@@ -1,15 +1,25 @@
-import { CoordinatePoint, Parcel } from '../types.js';
+import { CoordinatePoint, Parcel, SiteFeature } from '../types.js';
 import { computeParcel } from '../cogo.js';
+import { pointRole } from '../features/siteFeatures.js';
+
+const q = (v: string) => `"${v.replace(/"/g, '""')}"`;
 
 /**
  * Exports coordinates list to standard CSV format.
+ * `role` is beacon / control / detail; `feature` names the site feature(s) a detail point belongs to.
  */
-export function exportCoordinatesToCSV(points: CoordinatePoint[]): string {
-  const rows: string[] = ['Point ID,Easting (m),Northing (m),Elevation (m),Code,Description,Type'];
+export function exportCoordinatesToCSV(points: CoordinatePoint[], features: SiteFeature[] = []): string {
+  const rows: string[] = ['Point ID,Easting (m),Northing (m),Elevation (m),Code,Description,Type,role,feature'];
+  const featureOf = new Map<string, string[]>();
+  for (const f of features) for (const id of f.pointIds) {
+    if (!featureOf.has(id)) featureOf.set(id, []);
+    if (!featureOf.get(id)!.includes(f.name)) featureOf.get(id)!.push(f.name);
+  }
 
   for (const p of points) {
-    const typeStr = p.isControl ? 'Control Point' : 'Boundary Beacon';
-    rows.push(`"${p.id}",${p.easting.toFixed(4)},${p.northing.toFixed(4)},${(p.elevation || 0).toFixed(4)},"${p.code || ''}","${p.description || ''}","${typeStr}"`);
+    const role = pointRole(p);
+    const typeStr = role === 'control' ? 'Control Point' : role === 'detail' ? 'Detail Point' : 'Boundary Beacon';
+    rows.push(`${q(p.id)},${p.easting.toFixed(4)},${p.northing.toFixed(4)},${(p.elevation || 0).toFixed(4)},${q(p.code || '')},${q(p.description || '')},${q(typeStr)},${role},${q((featureOf.get(p.id) || []).join('; '))}`);
   }
 
   return rows.join('\r\n');

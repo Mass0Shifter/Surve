@@ -1,3 +1,10 @@
+/**
+ * What a point is for. Missing = 'beacon' (or 'control' when isControl), so older
+ * projects keep working. 'detail' points are corners of site features (buildings,
+ * rocks, wells…): they are never listed as beacons or in a TDP beacon schedule.
+ */
+export type PointRole = 'beacon' | 'control' | 'detail';
+
 export interface CoordinatePoint {
   id: string;
   easting: number;
@@ -6,6 +13,34 @@ export interface CoordinatePoint {
   code?: string;
   description?: string;
   isControl?: boolean;
+  hidden?: boolean;
+  role?: PointRole;
+}
+
+export type FeatureKind =
+  | 'building' | 'structure' | 'wall' | 'fence' | 'rock' | 'tree' | 'well'
+  | 'pole' | 'road' | 'drain' | 'water' | 'other';
+
+export type FeatureGeometry = 'point' | 'polyline' | 'polygon';
+
+export interface SiteFeatureAttributes {
+  storeys?: number;
+  height?: number;
+  material?: string;
+  roof?: string;
+  notes?: string;
+}
+
+/** A site feature (building, rock, tree, well, fence…). Not a plot: it never forms part of a title. */
+export interface SiteFeature {
+  id: string;
+  kind: FeatureKind;
+  name: string;
+  geometry: FeatureGeometry;
+  /** Vertices reference CoordinatePoints (normally role 'detail'), like parcels do. */
+  pointIds: string[];
+  attributes?: SiteFeatureAttributes;
+  color?: string;
   hidden?: boolean;
 }
 
@@ -86,13 +121,21 @@ export interface CadLayers {
   // Road Alignment Layer
   alignments: boolean;
   chainages: boolean;
+  // Site features & detail points (optional so older saved layer sets still load;
+  // missing = features/featureLabels/detailPoints on, detailPointLabels off)
+  features?: boolean;
+  featureLabels?: boolean;
+  featureAreas?: boolean;
+  detailPoints?: boolean;
+  detailPointLabels?: boolean;
 }
 
-export type CadTool = 'select' | 'pan' | 'add_beacon' | 'draw_parcel' | 'measure' | 'inverse';
+export type CadTool = 'select' | 'pan' | 'add_beacon' | 'draw_parcel' | 'draw_feature' | 'measure' | 'inverse';
 
 export interface HistorySnapshot {
   points: CoordinatePoint[];
   parcels: Parcel[];
+  features?: SiteFeature[];
   project: ProjectMetadata;
   description: string;
   timestamp?: number;

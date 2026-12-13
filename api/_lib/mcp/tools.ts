@@ -1,3 +1,6 @@
+import { pointRoleSchema, featureSchema, toFeature, checkFeatureRefs, featureReport } from './featureSchema.js';
+import { sanitizeFeatures } from '../../../src/engine/features/siteFeatures.js';
+import type { SiteFeature } from '../../../src/engine/types.js';
 import { z } from 'zod';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
@@ -41,7 +44,8 @@ const pointSchema = z.object({
   elevation: z.number().optional().describe('Reduced level in metres'),
   code: z.string().optional(),
   description: z.string().optional(),
-  isControl: z.boolean().optional()
+  isControl: z.boolean().optional(),
+  role: pointRoleSchema.optional()
 });
 
 const enSchema = z.object({ easting: z.number(), northing: z.number() });
@@ -471,14 +475,18 @@ export function registerTools(server: McpServer, auth: McpAuth): void {
     inputSchema: {
       points: z.array(pointSchema).min(3),
       parcels: z.array(parcelSchema).min(1),
+      features: z.array(featureSchema).optional().describe('Site features (buildings…) to report with footprint, host plot, setback and encroachment'),
       plotSizeSqm: z.number().positive().default(DEFAULT_PLOT_SQM).describe('Size of one "plot" in m² (default 60 ft × 120 ft = 668.9 m²)')
     },
     annotations: READ_ONLY
-  }, safe(({ points, parcels, plotSizeSqm }) => {
+  }, safe(({ points, parcels, features, plotSizeSqm }) => {
     const pts = points.map(pt);
     const list = toParcels(parcels);
     checkPointRefs(pts, list);
-    return ok(list.map(parcel => {
+    const taken = new Set<string>();
+    const feats = (features ?? []).map(f => { const x = toFeature(f, taken); taken.add(x.id); return x; });
+    checkFeatureRefs(pts, feats);
+    const plots = list.map(parcel => {
       const r = computeParcel(parcel, pts);
       if (!r) return { plotNumber: parcel.plotNumber, error: 'Not enough valid beacons to form a polygon.' };
       return {
@@ -497,7 +505,8 @@ export function registerTools(server: McpServer, auth: McpAuth): void {
           bearingDeg: round(l.bearing.decimalDegrees, 6), distance: round(l.distance, 3)
         }))
       };
-    }));
+    });
+    return ok(feats.length ? { plots, features: feats.map(f => featureReport(f, pts, list)) } : plots);
   }));
 
   server.registerTool('subdivide_parcel', {
@@ -633,23 +642,27 @@ export function registerTools(server: McpServer, auth: McpAuth): void {
     projectId: z.string().optional().describe('Use a saved cloud project; or pass points/parcels/project directly'),
     points: z.array(pointSchema).optional(),
     parcels: z.array(parcelSchema).optional(),
-    project: projectSchema.optional()
+    project: projectSchema.optional(),
+    features: z.array(featureSchema).optional().describe('Site features to include (when not using projectId)')
   };
 
   /** Points, plots and title block, from a saved project or from the arguments. */
-  async function exportData(a: { projectId?: string; points?: PointInput[]; parcels?: ParcelInput[]; project?: ProjectInput }) {
+  async function exportData(a: { projectId?: string; points?: PointInput[]; parcels?: ParcelInput[]; project?: ProjectInput; features?: z.infer<typeof featureSchema>[] }): Promise<{ pts: CoordinatePoint[]; list: Parcel[]; meta: ProjectMetadata; feats: SiteFeature[] }> {
     if (a.projectId) {
       const { data, error } = await auth.db.from('projects').select('bundle,deleted_at').eq('id', a.projectId).maybeSingle();
       if (error) throw new Error(error.message);
       if (!data || data.deleted_at) throw new Error(`No project with id "${a.projectId}" in your library.`);
-      const b = data.bundle as { project: ProjectMetadata; points: CoordinatePoint[]; parcels: Parcel[] };
-      return { pts: b.points, list: b.parcels, meta: { ...toProject(undefined), ...b.project, ...(a.project ?? {}) } as ProjectMetadata };
+      const b = data.bundle as { project: ProjectMetadata; points: CoordinatePoint[]; parcels: Parcel[]; features?: unknown };
+      return { pts: b.points, list: b.parcels, feats: sanitizeFeatures(b.features), meta: { ...toProject(undefined), ...b.project, ...(a.project ?? {}) } as ProjectMetadata };
     }
     if (!a.points?.length) throw new Error('Give a projectId, or the points to export.');
     const pts = a.points.map(pt);
     const list = toParcels(a.parcels ?? []);
     checkPointRefs(pts, list);
-    return { pts, list, meta: toProject(a.project) };
+    const taken = new Set<string>();
+    const feats = (a.features ?? []).map(f => { const x = toFeature(f, taken); taken.add(x.id); return x; });
+    checkFeatureRefs(pts, feats);
+    return { pts, list, feats, meta: toProject(a.project) };
   }
 
   server.registerTool('export_csv', {
@@ -660,8 +673,8 @@ export function registerTools(server: McpServer, auth: McpAuth): void {
     annotations: READ_ONLY
   }, safe(async (a) => {
     const { kind } = a;
-    const { pts, list } = await exportData(a);
-    const csv = kind === 'coordinates' ? exportCoordinatesToCSV(pts)
+    const { pts, list, feats } = await exportData(a);
+    const csv = kind === 'coordinates' ? exportCoordinatesToCSV(pts, feats)
       : kind === 'parcel_schedule' ? exportParcelScheduleToCSV(list, pts)
       : exportParcelManifestToCSV(list, pts);
     return {
@@ -688,9 +701,9 @@ export function registerTools(server: McpServer, auth: McpAuth): void {
     const { format, pageSize, orientation } = a;
     const denied = await requirePro('CAD export');
     if (denied) return denied;
-    const { pts, list, meta } = await exportData(a);
-    const body = format === 'dxf' ? generateDXF(meta, pts, list)
-      : format === 'scr' ? generateAutoCADScript(meta, pts, list)
+    const { pts, list, meta, feats } = await exportData(a);
+    const body = format === 'dxf' ? generateDXF(meta, pts, list, feats)
+      : format === 'scr' ? generateAutoCADScript(meta, pts, list, feats)
       : generateTdpAutoCADScript(meta, pts, list, { pageSize, orientation });
     const ext = format === 'dxf' ? 'dxf' : 'scr';
     const name = `${(meta.code || 'sealedplan').replace(/[^\w.-]+/g, '_')}${format === 'tdp_scr' ? '_tdp' : ''}.${ext}`;

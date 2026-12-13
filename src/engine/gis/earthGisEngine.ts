@@ -4,7 +4,8 @@
  * and Google Earth 3D synchronization for NSurvey CAD projects.
  */
 
-import { CoordinatePoint, Parcel, NigerianGridBelt } from '../types';
+import { CoordinatePoint, Parcel, NigerianGridBelt, SiteFeature } from '../types';
+import { pointRole, featureKindInfo, effectiveGeometry } from '../features/siteFeatures';
 import { minnaGridToWGS84, TransformResult } from '../transform/datumEngine';
 
 export interface GeoPointWGS84 {
@@ -15,8 +16,23 @@ export interface GeoPointWGS84 {
   code?: string;
   description?: string;
   isControl?: boolean;
+  /** 'detail' points are feature corners; kept out of the beacon folder/markers. */
+  role?: 'beacon' | 'control' | 'detail';
   minnaEasting: number;
   minnaNorthing: number;
+}
+
+export interface GeoFeatureWGS84 {
+  id: string;
+  name: string;
+  kind: string;
+  kindLabel: string;
+  color: string;
+  geometry: 'point' | 'polyline' | 'polygon';
+  /** [lat, lon] for Leaflet */
+  coordinates: [number, number][];
+  /** [lon, lat] for GeoJSON/KML; polygons are closed */
+  geoJson: [number, number][];
 }
 
 export interface GeoParcelWGS84 {
@@ -71,6 +87,7 @@ export function reprojectProjectPointsToWGS84(
         code: p.code,
         description: p.description,
         isControl: p.isControl,
+        role: pointRole(p),
         minnaEasting: p.easting,
         minnaNorthing: p.northing
       };
@@ -84,11 +101,28 @@ export function reprojectProjectPointsToWGS84(
         code: p.code,
         description: p.description,
         isControl: p.isControl,
+        role: pointRole(p),
         minnaEasting: p.easting,
         minnaNorthing: p.northing
       };
     }
   });
+}
+
+/** Site features (buildings, rocks…) in WGS84. */
+export function reprojectFeaturesToWGS84(features: SiteFeature[], geoPointsMap: Map<string, GeoPointWGS84>): GeoFeatureWGS84[] {
+  const out: GeoFeatureWGS84[] = [];
+  for (const f of features) {
+    if (f.hidden) continue;
+    const pts = f.pointIds.map(id => geoPointsMap.get(id)).filter(Boolean) as GeoPointWGS84[];
+    if (!pts.length) continue;
+    const geometry = effectiveGeometry(f, pts.length);
+    const geoJson = pts.map(p => [p.lon, p.lat] as [number, number]);
+    if (geometry === 'polygon') geoJson.push([pts[0].lon, pts[0].lat]);
+    const info = featureKindInfo(f.kind);
+    out.push({ id: f.id, name: f.name, kind: f.kind, kindLabel: info.label, color: f.color || info.color, geometry, coordinates: pts.map(p => [p.lat, p.lon]), geoJson });
+  }
+  return out;
 }
 
 /**
@@ -178,9 +212,22 @@ export function computeGisExtents(geoPoints: GeoPointWGS84[]): GisExtents {
 export function generateProjectGeoJson(
   geoPoints: GeoPointWGS84[],
   geoParcels: GeoParcelWGS84[],
-  projectName: string = 'SealedPlan Project'
+  projectName: string = 'SealedPlan Project',
+  geoFeatures: GeoFeatureWGS84[] = []
 ): string {
   const features: any[] = [];
+
+  for (const f of geoFeatures) {
+    features.push({
+      type: 'Feature',
+      properties: { featureClass: 'SiteFeature', id: f.id, name: f.name, kind: f.kind },
+      geometry: f.geometry === 'point'
+        ? { type: 'Point', coordinates: f.geoJson[0] }
+        : f.geometry === 'polyline'
+          ? { type: 'LineString', coordinates: f.geoJson }
+          : { type: 'Polygon', coordinates: [f.geoJson] }
+    });
+  }
 
   // Add Parcels
   for (const parcel of geoParcels) {
@@ -208,7 +255,7 @@ export function generateProjectGeoJson(
     features.push({
       type: 'Feature',
       properties: {
-        featureClass: 'SurveyBeacon',
+        featureClass: pt.role === 'detail' ? 'DetailPoint' : 'SurveyBeacon',
         beaconId: pt.id,
         minnaEasting: pt.minnaEasting,
         minnaNorthing: pt.minnaNorthing,
@@ -245,7 +292,8 @@ export function generateProjectGeoJson(
 export function generateProjectKml(
   geoPoints: GeoPointWGS84[],
   geoParcels: GeoParcelWGS84[],
-  projectName: string = 'SealedPlan Cadastral Survey'
+  projectName: string = 'SealedPlan Cadastral Survey',
+  geoFeatures: GeoFeatureWGS84[] = []
 ): string {
   let kml = `<?xml version="1.0" encoding="UTF-8"?>
 <kml xmlns="http://www.opengis.net/kml/2.2">
@@ -321,13 +369,41 @@ export function generateProjectKml(
   }
 
   kml += `  </Folder>
+`;
 
+  if (geoFeatures.length) {
+    kml += `
+  <!-- Site Features Folder -->
+  <Folder>
+    <name>Site Features</name>
+`;
+    for (const f of geoFeatures) {
+      const coords = f.geoJson.map(c => `${c[0].toFixed(8)},${c[1].toFixed(8)},0`).join(' ');
+      const abgr = (hex: string, a: string) => { const h = hex.replace('#', ''); return `${a}${h.slice(4, 6)}${h.slice(2, 4)}${h.slice(0, 2)}`; };
+      const geom = f.geometry === 'point'
+        ? `<Point><coordinates>${coords}</coordinates></Point>`
+        : f.geometry === 'polyline'
+          ? `<LineString><tessellate>1</tessellate><coordinates>${coords}</coordinates></LineString>`
+          : `<Polygon><altitudeMode>clampToGround</altitudeMode><outerBoundaryIs><LinearRing><coordinates>${coords}</coordinates></LinearRing></outerBoundaryIs></Polygon>`;
+      kml += `    <Placemark>
+      <name>${escapeXml(f.name)}</name>
+      <description>${escapeXml(f.kindLabel)}</description>
+      <Style><LineStyle><color>${abgr(f.color, 'ff')}</color><width>2</width></LineStyle><PolyStyle><color>${abgr(f.color, '4d')}</color></PolyStyle></Style>
+      ${geom}
+    </Placemark>\n`;
+    }
+    kml += `  </Folder>
+`;
+  }
+
+  kml += `
   <!-- Beacons Folder -->
   <Folder>
     <name>Survey Beacons</name>
 `;
 
   for (const pt of geoPoints) {
+    if (pt.role === 'detail') continue;
     const style = pt.isControl ? '#controlStyle' : '#beaconStyle';
     kml += `    <Placemark>
       <name>${escapeXml(pt.id)}</name>

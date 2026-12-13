@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { CoordinatePoint } from '../../engine/types';
+import { CoordinatePoint, PointRole, SiteFeature } from '../../engine/types';
+import { pointRole } from '../../engine/features/siteFeatures';
 import { Plus, Trash2, Edit2, Search, Upload, Download, ShieldCheck, MapPin, AlertCircle, AlertTriangle, Eye, EyeOff } from 'lucide-react';
 import { exportCoordinatesToCSV, downloadFile } from '../../engine/exporters/csvExporter';
 import { parseCoordinatesText } from '../../engine/importer/parser';
@@ -12,6 +13,8 @@ interface CoordinateTableProps {
   onUpdatePoint: (oldId: string, updatedPoint: CoordinatePoint) => boolean;
   onDeletePoint: (id: string) => void;
   onBatchImport: (points: CoordinatePoint[]) => void;
+  /** Used for the CSV export's feature column. */
+  features?: SiteFeature[];
 }
 
 export const CoordinateTable: React.FC<CoordinateTableProps> = ({
@@ -21,8 +24,11 @@ export const CoordinateTable: React.FC<CoordinateTableProps> = ({
   onAddPoint,
   onUpdatePoint,
   onDeletePoint,
-  onBatchImport
+  onBatchImport,
+  features = []
 }) => {
+  const [roleFilter, setRoleFilter] = useState<'all' | 'beacons' | 'detail'>('all');
+  const [editRole, setEditRole] = useState<PointRole>('beacon');
   const [search, setSearch] = useState('');
   const [newId, setNewId] = useState('');
   const [newEast, setNewEast] = useState('');
@@ -44,10 +50,12 @@ export const CoordinateTable: React.FC<CoordinateTableProps> = ({
   const [editIsControl, setEditIsControl] = useState(false);
   const [editError, setEditError] = useState<string | null>(null);
 
+  const hasDetail = points.some(p => pointRole(p) === 'detail');
   const filteredPoints = points.filter(p =>
+    (roleFilter === 'all' || (roleFilter === 'detail') === (pointRole(p) === 'detail')) && (
     p.id.toLowerCase().includes(search.toLowerCase()) ||
     (p.code && p.code.toLowerCase().includes(search.toLowerCase())) ||
-    (p.description && p.description.toLowerCase().includes(search.toLowerCase()))
+    (p.description && p.description.toLowerCase().includes(search.toLowerCase())))
   );
 
   // Real-time validation for Add Form
@@ -142,6 +150,7 @@ export const CoordinateTable: React.FC<CoordinateTableProps> = ({
     setEditElev(pt.elevation !== undefined ? pt.elevation.toString() : '');
     setEditCode(pt.code || '');
     setEditIsControl(!!pt.isControl);
+    setEditRole(pointRole(pt));
     setEditError(null);
   };
 
@@ -173,13 +182,16 @@ export const CoordinateTable: React.FC<CoordinateTableProps> = ({
 
     const elev = editElev.trim() ? parseFloat(editElev) : undefined;
 
+    const role: PointRole = editRole === 'detail' ? 'detail' : editIsControl ? 'control' : 'beacon';
     const success = onUpdatePoint(editingPoint.id, {
+      ...editingPoint,
+      role,
       id: idClean,
       easting: east,
       northing: north,
       elevation: isNaN(elev as number) ? undefined : elev,
       code: editCode.trim() || undefined,
-      isControl: editIsControl
+      isControl: role === 'control'
     });
 
     if (success) {
@@ -236,7 +248,7 @@ export const CoordinateTable: React.FC<CoordinateTableProps> = ({
                 alert('No coordinates available to export.');
                 return;
               }
-              downloadFile(exportCoordinatesToCSV(points), 'coordinates.csv', 'text/csv');
+              downloadFile(exportCoordinatesToCSV(points, features), 'coordinates.csv', 'text/csv');
             }}
           >
             <Download size={14} />
@@ -265,6 +277,16 @@ export const CoordinateTable: React.FC<CoordinateTableProps> = ({
           onChange={(e) => setSearch(e.target.value)}
         />
       </div>
+
+      {hasDetail && (
+        <div className="coord-role-filter" role="group" aria-label="Filter by point role">
+          {(['all', 'beacons', 'detail'] as const).map(r => (
+            <button key={r} className={roleFilter === r ? 'active' : ''} aria-pressed={roleFilter === r} onClick={() => setRoleFilter(r)}>
+              {r === 'all' ? 'All' : r === 'beacons' ? 'Beacons' : 'Detail'}
+            </button>
+          ))}
+        </div>
+      )}
 
       {/* Add New Coordinate Form */}
       {showAddForm && (
@@ -359,13 +381,14 @@ export const CoordinateTable: React.FC<CoordinateTableProps> = ({
               <th>Easting (m)</th>
               <th>Northing (m)</th>
               <th>Elev (m)</th>
+              <th>Role</th>
               <th></th>
             </tr>
           </thead>
           <tbody>
             {filteredPoints.length === 0 ? (
               <tr>
-                <td colSpan={5} className="empty-cell">
+                <td colSpan={6} className="empty-cell">
                   No survey points match criteria.
                 </td>
               </tr>
@@ -390,6 +413,7 @@ export const CoordinateTable: React.FC<CoordinateTableProps> = ({
                     <td className="mono-cell">{pt.easting.toFixed(3)}</td>
                     <td className="mono-cell">{pt.northing.toFixed(3)}</td>
                     <td className="mono-cell">{pt.elevation !== undefined ? pt.elevation.toFixed(2) : '-'}</td>
+                    <td className="mono-cell" title={pt.description || undefined}>{pointRole(pt) === 'detail' ? 'Detail' : pointRole(pt) === 'control' ? 'Ctrl' : 'Bcn'}</td>
                     <td className="action-cell">
                       <button
                         type="button"
@@ -514,6 +538,14 @@ export const CoordinateTable: React.FC<CoordinateTableProps> = ({
                         onChange={(e) => setEditIsControl(e.target.checked)}
                       />
                       <span>Control Point (CTRL)</span>
+                    </label>
+                    <label className="checkbox-label">
+                      <input
+                        type="checkbox"
+                        checked={editRole === 'detail'}
+                        onChange={(e) => { setEditRole(e.target.checked ? 'detail' : 'beacon'); if (e.target.checked) setEditIsControl(false); }}
+                      />
+                      <span>Detail point (feature corner, not a beacon)</span>
                     </label>
                   </div>
                 </div>

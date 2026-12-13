@@ -34,7 +34,7 @@ Users see and revoke connected apps in **Profile → Connected AI apps** (`Conne
 4. Vercel needs only the env vars it already has: `SUPABASE_URL` (or `VITE_SUPABASE_URL`), `VITE_SUPABASE_ANON_KEY`
    (or `SUPABASE_ANON_KEY`) and `APP_URL`.
 
-## Tools (32)
+## Tools (35)
 
 | Group | Tools | Plan |
 | --- | --- | --- |
@@ -45,6 +45,15 @@ Users see and revoke connected apps in **Profile → Connected AI apps** (`Conne
 | Exports | `export_csv` | all |
 | Exports | `export_cad` (DXF, AutoCAD script, TDP script), `generate_plan_pdf` (Title Deed Plan, coordinate schedule) | Pro / Firm |
 | Cloud projects | `list_projects`, `get_project`, `create_project`, `update_project_details`, `upsert_points`, `upsert_parcels`, `delete_points`, `delete_parcels`, `delete_project` | all |
+| Site features | `upsert_features`, `delete_features`, `group_points_into_features` (dry run by default) | all |
+
+**Site features (bundle 1.1.0).** Buildings, structures, walls, fences, rocks, trees, wells, poles, roads, drains and
+water are `features` in the bundle, not plots. Each feature lists its vertices as point ids, like a plot. Their
+corners are points with `role: "detail"`, which are never listed as beacons, never counted as beacons and never put
+in a TDP beacon schedule. `get_project` and `compute_parcels` (when given `features`) return each feature's footprint
+area, a `crossesItself` warning, the plot it sits in, its setback to that plot's boundary, and any encroachment
+(overlap area in each plot it crosses). `export_csv` adds `role` and `feature` columns; `export_cad` puts features on
+`FEAT_<KIND>` layers and detail points on `DETAIL_PTS`. `delete_points` refuses points that a feature still uses.
 
 Exports accept either a `projectId` or inline `points` / `parcels` / `project`.
 

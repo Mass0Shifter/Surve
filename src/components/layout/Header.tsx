@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { ProjectMetadata, CoordinatePoint, Parcel, NigerianGridBelt } from '../../engine/types';
+import { ProjectMetadata, CoordinatePoint, Parcel, NigerianGridBelt, SiteFeature } from '../../engine/types';
 import { UserProfile } from '../../engine/auth/authTypes';
 import { Organization } from '../../engine/organization/orgTypes';
 import { FeatureId } from '../../engine/subscription/featureGating';
@@ -13,6 +13,7 @@ import { Settings, Save, Globe, User, LogOut, Crown, ChevronDown, Building2, Plu
 interface HeaderProps {
   project: ProjectMetadata;
   points: CoordinatePoint[];
+  features?: SiteFeature[];
   parcels: Parcel[];
   autoSaveEnabled: boolean;
   lastSavedTime: string | null;
@@ -68,6 +69,7 @@ interface HeaderProps {
 export const Header: React.FC<HeaderProps> = ({
   project,
   points,
+  features = [],
   parcels,
   autoSaveEnabled,
   lastSavedTime,
@@ -126,7 +128,7 @@ export const Header: React.FC<HeaderProps> = ({
       alert('Cannot export AutoCAD Script: No survey coordinates exist.');
       return;
     }
-    const scr = generateAutoCADScript(project, points, parcels);
+    const scr = generateAutoCADScript(project, points, parcels, features);
     downloadFile(scr, `${project.code || 'SURVPACK'}_LAYOUT.SCR`, 'text/plain');
   };
 
@@ -135,7 +137,7 @@ export const Header: React.FC<HeaderProps> = ({
       alert('Cannot export DXF Drawing: No survey coordinates exist.');
       return;
     }
-    const dxf = generateDXF(project, points, parcels);
+    const dxf = generateDXF(project, points, parcels, features);
     downloadFile(dxf, `${project.code || 'SURVPACK'}_PLAN.DXF`, 'application/dxf');
   };
 
@@ -144,7 +146,7 @@ export const Header: React.FC<HeaderProps> = ({
       alert('Cannot export CSV: No survey coordinates exist.');
       return;
     }
-    const csv = exportCoordinatesToCSV(points);
+    const csv = exportCoordinatesToCSV(points, features);
     downloadFile(csv, `${project.code || 'SURVPACK'}_COORDINATES.CSV`, 'text/csv');
   };
 
