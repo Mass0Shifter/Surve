@@ -1,5 +1,7 @@
 import React, { useRef, useEffect, useState, useCallback, useMemo } from 'react';
-import { CoordinatePoint, Parcel, CadLayers, CadTool, SetoutOverlay, AlignmentOverlay } from '../../engine/types';
+import { CoordinatePoint, Parcel, CadLayers, CadTool, SetoutOverlay, AlignmentOverlay, SiteFeature } from '../../engine/types';
+import { isDetailPoint, featureLayerOn } from '../../engine/features/siteFeatures';
+import { drawFeatures, drawDetailPoint, hitTestFeature } from './featureRender';
 import { computeParcel, computeExtents } from '../../engine/cogo';
 import { decimalToDMS } from '../../engine/formats';
 import { buildDTM, DTMPoint } from '../../engine/dtm/dtmEngine';
@@ -18,6 +20,25 @@ interface CadCanvasProps {
   onCursorMove: (easting: number, northing: number) => void;
   setoutOverlay?: SetoutOverlay | null;
   alignmentOverlay?: AlignmentOverlay | null;
+  /** Site features (buildings, rocks…), drawn between plots and beacons. */
+  features?: SiteFeature[];
+  selectedFeatureId?: string | null;
+  onSelectFeature?: (id: string | null) => void;
+  /** Vertices of the feature being drawn with the draw_feature tool. */
+  drawFeatureIds?: string[];
+  /** draw_feature click: snapped existing point id, or null for an empty spot. */
+  onDrawFeatureClick?: (easting: number, northing: number, snappedPointId: string | null) => void;
+  /** Compare Studio overlay: project B dashed, with exaggerated shift vectors A → B. */
+  comparison?: CadComparisonOverlay | null;
+}
+
+export interface CadComparisonOverlay {
+  points: CoordinatePoint[];
+  parcels: Parcel[];
+  features?: SiteFeature[];
+  vectors: { id: string; fromE: number; fromN: number; dE: number; dN: number; ok: boolean }[];
+  exaggeration: number;
+  label?: string;
 }
 
 export const CadCanvas: React.FC<CadCanvasProps> = ({
@@ -32,7 +53,13 @@ export const CadCanvas: React.FC<CadCanvasProps> = ({
   onAddPointAtCoord,
   onCursorMove,
   setoutOverlay = null,
-  alignmentOverlay = null
+  alignmentOverlay = null,
+  features = [],
+  selectedFeatureId = null,
+  onSelectFeature,
+  drawFeatureIds = [],
+  onDrawFeatureClick,
+  comparison = null
 }) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -41,6 +68,8 @@ export const CadCanvas: React.FC<CadCanvasProps> = ({
   const [zoom, setZoom] = useState<number>(3.0);
   const [pan, setPan] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
   const [isDragging, setIsDragging] = useState<boolean>(false);
+  /** Set once the user zooms/pans by hand; stops automatic re-fitting on height-only resizes. */
+  const userMovedRef = useRef<boolean>(false);
   const [dragStart, setDragStart] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
 
   // Measurement Tool State
@@ -105,7 +134,13 @@ export const CadCanvas: React.FC<CadCanvasProps> = ({
     const container = containerRef.current;
     if (!container) return;
 
-    const observer = new ResizeObserver(() => {
+    let lastWidth = container.getBoundingClientRect().width;
+    const observer = new ResizeObserver((entries) => {
+      const w = entries[0]?.contentRect.width ?? lastWidth;
+      // Ignore height-only changes (mobile address bar showing/hiding) once the user has
+      // zoomed or panned, so their view is kept.
+      if (Math.abs(w - lastWidth) < 2 && userMovedRef.current) return;
+      lastWidth = w;
       if (points.length > 0) {
         fitExtents();
       }
@@ -318,10 +353,83 @@ export const CadCanvas: React.FC<CadCanvasProps> = ({
       }
     }
 
+    // 2.5 Site features (buildings, rocks, trees…) and the feature being drawn
+    drawFeatures(ctx, features, points, worldToScreen, layers, { selectedFeatureId });
+    if (activeTool === 'draw_feature' && drawFeatureIds.length) {
+      const pm = new Map(points.map(p => [p.id, p]));
+      const scr = drawFeatureIds.map(id => pm.get(id)).filter(Boolean).map(p => worldToScreen(p!.easting, p!.northing));
+      ctx.save();
+      ctx.strokeStyle = '#fbbf24';
+      ctx.lineWidth = 2;
+      ctx.setLineDash([5, 4]);
+      ctx.beginPath();
+      scr.forEach((p, i) => (i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)));
+      if (currentMouseWorld) {
+        const m = worldToScreen(currentMouseWorld.easting, currentMouseWorld.northing);
+        ctx.lineTo(m.x, m.y);
+      }
+      ctx.stroke();
+      ctx.setLineDash([]);
+      scr.forEach(p => { ctx.beginPath(); ctx.arc(p.x, p.y, 5, 0, Math.PI * 2); ctx.fillStyle = '#fbbf24'; ctx.fill(); });
+      ctx.restore();
+    }
+
+    // 2.55 Compare Studio overlay: B dashed red, vectors green (within tolerance) / red.
+    if (comparison) {
+      ctx.save();
+      drawFeatures(ctx, comparison.features ?? [], comparison.points, worldToScreen, layers, { color: '#f87171', dashed: true, fillAlpha: 0, showAreas: false, showLabels: false });
+      const cm = new Map(comparison.points.map(p => [p.id, p]));
+      ctx.strokeStyle = '#f87171';
+      ctx.lineWidth = 1.6;
+      ctx.setLineDash([7, 5]);
+      for (const pc of comparison.parcels) {
+        const v = pc.pointIds.map(id => cm.get(id)).filter(Boolean).map(p => worldToScreen(p!.easting, p!.northing));
+        if (v.length < 3) continue;
+        ctx.beginPath();
+        v.forEach((p, i) => (i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)));
+        ctx.closePath();
+        ctx.stroke();
+      }
+      ctx.setLineDash([]);
+      for (const p of comparison.points) {
+        if (p.role === 'detail') continue;
+        const s2 = worldToScreen(p.easting, p.northing);
+        ctx.strokeStyle = '#f87171';
+        ctx.lineWidth = 1.4;
+        ctx.strokeRect(s2.x - 3.5, s2.y - 3.5, 7, 7);
+      }
+      for (const v of comparison.vectors) {
+        const a = worldToScreen(v.fromE, v.fromN);
+        const b = worldToScreen(v.fromE + v.dE * comparison.exaggeration, v.fromN + v.dN * comparison.exaggeration);
+        const len = Math.hypot(b.x - a.x, b.y - a.y);
+        if (len < 1) continue;
+        ctx.strokeStyle = ctx.fillStyle = v.ok ? '#34d399' : '#f87171';
+        ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
+        const ang = Math.atan2(b.y - a.y, b.x - a.x), h = Math.min(9, len / 2);
+        ctx.beginPath();
+        ctx.moveTo(b.x, b.y);
+        ctx.lineTo(b.x - h * Math.cos(ang - 0.4), b.y - h * Math.sin(ang - 0.4));
+        ctx.lineTo(b.x - h * Math.cos(ang + 0.4), b.y - h * Math.sin(ang + 0.4));
+        ctx.closePath(); ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    // 2.6 Detail points (feature corners): small grey squares, labels off by default
+    if (featureLayerOn(layers, 'detailPoints')) {
+      const showLbl = featureLayerOn(layers, 'detailPointLabels');
+      for (const pt of points) {
+        if (pt.hidden || !isDetailPoint(pt)) continue;
+        const scr = worldToScreen(pt.easting, pt.northing);
+        drawDetailPoint(ctx, pt, scr.x, scr.y, pt.id === selectedPointId, showLbl);
+      }
+    }
+
     // 3. Draw Beacons
     if (layers.beacons) {
       for (const pt of points) {
-        if (pt.hidden) continue;
+        if (pt.hidden || isDetailPoint(pt)) continue;
         const scr = worldToScreen(pt.easting, pt.northing);
         const isSelected = pt.id === selectedPointId;
         const isControl = pt.isControl;
@@ -649,7 +757,11 @@ export const CadCanvas: React.FC<CadCanvasProps> = ({
     screenToWorld,
     dtmResult,
     setoutOverlay,
-    alignmentOverlay
+    alignmentOverlay,
+    features,
+    selectedFeatureId,
+    drawFeatureIds,
+    comparison
   ]);
 
   // Mouse Interaction Handlers
@@ -661,10 +773,24 @@ export const CadCanvas: React.FC<CadCanvasProps> = ({
     }
 
     if (e.button === 0) {
+      if (handlePrimaryAt(e.clientX, e.clientY, 10)) {
+        setIsDragging(true);
+        setDragStart({ x: e.clientX - pan.x, y: e.clientY - pan.y });
+      }
+    }
+  };
+
+  /**
+   * Handles a primary click/tap at client coordinates. Returns true when the
+   * gesture landed on empty space (so a mouse drag may start panning).
+   * `hitRadius` is larger for touch so beacons are easy to tap.
+   */
+  const handlePrimaryAt = (clientX: number, clientY: number, hitRadius: number): boolean => {
+    {
       const rect = canvasRef.current?.getBoundingClientRect();
-      if (!rect) return;
-      const clickX = e.clientX - rect.left;
-      const clickY = e.clientY - rect.top;
+      if (!rect) return false;
+      const clickX = clientX - rect.left;
+      const clickY = clientY - rect.top;
       const world = screenToWorld(clickX, clickY);
 
       // A. Measurement Tool Click Handling
@@ -680,12 +806,25 @@ export const CadCanvas: React.FC<CadCanvasProps> = ({
           // Set second point & lock measurement
           setMeasureEnd(targetPt);
         }
-        return;
+        return false;
       }
 
       if (activeTool === 'add_beacon') {
         onAddPointAtCoord(world.easting, world.northing);
-        return;
+        return false;
+      }
+
+      if (activeTool === 'draw_feature') {
+        let snapped: CoordinatePoint | null = null;
+        let bestD = hitRadius;
+        for (const p of points) {
+          if (p.hidden) continue;
+          const scr = worldToScreen(p.easting, p.northing);
+          const d = Math.hypot(scr.x - clickX, scr.y - clickY);
+          if (d <= bestD) { bestD = d; snapped = p; }
+        }
+        onDrawFeatureClick?.(world.easting, world.northing, snapped?.id ?? null);
+        return false;
       }
 
       // Check point selection
@@ -693,7 +832,7 @@ export const CadCanvas: React.FC<CadCanvasProps> = ({
       for (const p of points) {
         const scr = worldToScreen(p.easting, p.northing);
         const dist = Math.hypot(scr.x - clickX, scr.y - clickY);
-        if (dist <= 10) {
+        if (dist <= hitRadius) {
           clickedPointId = p.id;
           break;
         }
@@ -701,7 +840,16 @@ export const CadCanvas: React.FC<CadCanvasProps> = ({
 
       if (clickedPointId) {
         onSelectPoint(clickedPointId);
-        return;
+        return false;
+      }
+
+      // Site feature selection (outline or inside)
+      if (onSelectFeature && features.length && featureLayerOn(layers, 'features')) {
+        const fid = hitTestFeature(features, points, worldToScreen, clickX, clickY, hitRadius);
+        if (fid) {
+          onSelectFeature(fid);
+          return false;
+        }
       }
 
       // Check parcel selection
@@ -713,7 +861,7 @@ export const CadCanvas: React.FC<CadCanvasProps> = ({
         const centN = comp.vertices.reduce((s, v) => s + v.northing, 0) / comp.vertices.length;
         const scr = worldToScreen(centE, centN);
         const dist = Math.hypot(scr.x - clickX, scr.y - clickY);
-        if (dist <= 30) {
+        if (dist <= hitRadius * 3) {
           clickedParcelId = parcel.id;
           break;
         }
@@ -722,12 +870,116 @@ export const CadCanvas: React.FC<CadCanvasProps> = ({
       onSelectParcel(clickedParcelId);
       if (!clickedParcelId) {
         onSelectPoint(null);
+        onSelectFeature?.(null);
       }
-
-      setIsDragging(true);
-      setDragStart({ x: e.clientX - pan.x, y: e.clientY - pan.y });
+      return true;
     }
   };
+
+  // ─── Touch gestures: one-finger pan, two-finger pinch-zoom, tap to select ───
+  const viewRef = useRef({ zoom, pan });
+  viewRef.current = { zoom, pan };
+  const tapRef = useRef(handlePrimaryAt);
+  tapRef.current = handlePrimaryAt;
+  const cursorRef = useRef(onCursorMove);
+  cursorRef.current = onCursorMove;
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+
+    type Gesture =
+      | { kind: 'none' }
+      | { kind: 'one'; startX: number; startY: number; panX: number; panY: number; moved: boolean; t: number }
+      | { kind: 'two'; dist: number; midX: number; midY: number; zoom: number; panX: number; panY: number };
+    let g: Gesture = { kind: 'none' };
+
+    const local = (t: Touch) => {
+      const r = canvas.getBoundingClientRect();
+      return { x: t.clientX - r.left, y: t.clientY - r.top };
+    };
+
+    const startTwo = (a: Touch, b: Touch) => {
+      const pa = local(a), pb = local(b);
+      g = {
+        kind: 'two',
+        dist: Math.max(1, Math.hypot(pa.x - pb.x, pa.y - pb.y)),
+        midX: (pa.x + pb.x) / 2,
+        midY: (pa.y + pb.y) / 2,
+        zoom: viewRef.current.zoom,
+        panX: viewRef.current.pan.x,
+        panY: viewRef.current.pan.y
+      };
+    };
+
+    const onStart = (e: TouchEvent) => {
+      e.preventDefault(); // stop page scroll/zoom and synthetic mouse events
+      if (e.touches.length >= 2) {
+        startTwo(e.touches[0], e.touches[1]);
+      } else if (e.touches.length === 1) {
+        const t = e.touches[0];
+        g = { kind: 'one', startX: t.clientX, startY: t.clientY, panX: viewRef.current.pan.x, panY: viewRef.current.pan.y, moved: false, t: Date.now() };
+      }
+    };
+
+    const onMove = (e: TouchEvent) => {
+      e.preventDefault();
+      if (g.kind === 'one' && e.touches.length === 1) {
+        const t = e.touches[0];
+        const dx = t.clientX - g.startX;
+        const dy = t.clientY - g.startY;
+        if (!g.moved && Math.hypot(dx, dy) < 8) return;
+        g.moved = true;
+        userMovedRef.current = true;
+        setPan({ x: g.panX + dx, y: g.panY + dy });
+      } else if (g.kind === 'two' && e.touches.length >= 2) {
+        const pa = local(e.touches[0]), pb = local(e.touches[1]);
+        const dist = Math.max(1, Math.hypot(pa.x - pb.x, pa.y - pb.y));
+        const midX = (pa.x + pb.x) / 2;
+        const midY = (pa.y + pb.y) / 2;
+        userMovedRef.current = true;
+        const newZoom = Math.max(0.1, Math.min(30, g.zoom * (dist / g.dist)));
+        // World point that was under the starting midpoint stays under the fingers.
+        const worldE = (g.midX - g.panX) / g.zoom;
+        const worldN = (g.panY - g.midY) / g.zoom;
+        setZoom(newZoom);
+        setPan({ x: midX - worldE * newZoom, y: midY + worldN * newZoom });
+      }
+    };
+
+    const onEnd = (e: TouchEvent) => {
+      e.preventDefault();
+      if (g.kind === 'one' && !g.moved && e.touches.length === 0 && Date.now() - g.t < 600) {
+        const t = e.changedTouches[0];
+        if (t) {
+          tapRef.current(t.clientX, t.clientY, 22);
+          const p = local(t);
+          const { zoom: z, pan: pn } = viewRef.current;
+          cursorRef.current((p.x - pn.x) / z, (pn.y - p.y) / z);
+        }
+      }
+      if (e.touches.length >= 2) {
+        startTwo(e.touches[0], e.touches[1]);
+      } else if (e.touches.length === 1) {
+        // Lifting one finger of a pinch: continue as a pan without jumping.
+        const t = e.touches[0];
+        g = { kind: 'one', startX: t.clientX, startY: t.clientY, panX: viewRef.current.pan.x, panY: viewRef.current.pan.y, moved: true, t: 0 };
+      } else {
+        g = { kind: 'none' };
+      }
+    };
+
+    canvas.addEventListener('touchstart', onStart, { passive: false });
+    canvas.addEventListener('touchmove', onMove, { passive: false });
+    canvas.addEventListener('touchend', onEnd, { passive: false });
+    canvas.addEventListener('touchcancel', onEnd, { passive: false });
+    return () => {
+      canvas.removeEventListener('touchstart', onStart);
+      canvas.removeEventListener('touchmove', onMove);
+      canvas.removeEventListener('touchend', onEnd);
+      canvas.removeEventListener('touchcancel', onEnd);
+    };
+  }, []);
 
   const handleMouseMove = (e: React.MouseEvent<HTMLCanvasElement>) => {
     const rect = canvasRef.current?.getBoundingClientRect();
@@ -737,12 +989,13 @@ export const CadCanvas: React.FC<CadCanvasProps> = ({
     const world = screenToWorld(mouseX, mouseY);
     onCursorMove(world.easting, world.northing);
 
-    if (activeTool === 'measure') {
+    if (activeTool === 'measure' || activeTool === 'draw_feature') {
       const snap = findSnapBeacon(mouseX, mouseY);
       setCurrentMouseWorld(snap ? { easting: snap.easting, northing: snap.northing } : world);
     }
 
     if (isDragging) {
+      userMovedRef.current = true;
       setPan({
         x: e.clientX - dragStart.x,
         y: e.clientY - dragStart.y
@@ -761,6 +1014,7 @@ export const CadCanvas: React.FC<CadCanvasProps> = ({
 
     const mouseX = e.clientX - rect.left;
     const mouseY = e.clientY - rect.top;
+    userMovedRef.current = true;
     const zoomFactor = e.deltaY < 0 ? 1.15 : 0.85;
     const newZoom = Math.max(0.1, Math.min(30, zoom * zoomFactor));
 
@@ -807,14 +1061,17 @@ export const CadCanvas: React.FC<CadCanvasProps> = ({
         <button
           className="cad-ctrl-btn"
           title="Zoom Extents (Fit All)"
-          onClick={fitExtents}
+          aria-label="Zoom to fit all"
+          onClick={() => { userMovedRef.current = false; fitExtents(); }}
         >
           <Maximize2 size={16} />
         </button>
         <button
           className="cad-ctrl-btn"
           title="Zoom In"
+          aria-label="Zoom in"
           onClick={() => {
+            userMovedRef.current = true;
             if (!canvasRef.current) return;
             const rect = canvasRef.current.getBoundingClientRect();
             const cx = rect.width / 2;
@@ -830,7 +1087,9 @@ export const CadCanvas: React.FC<CadCanvasProps> = ({
         <button
           className="cad-ctrl-btn"
           title="Zoom Out"
+          aria-label="Zoom out"
           onClick={() => {
+            userMovedRef.current = true;
             if (!canvasRef.current) return;
             const rect = canvasRef.current.getBoundingClientRect();
             const cx = rect.width / 2;

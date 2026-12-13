@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { ProjectMetadata, CoordinatePoint, Parcel, NigerianGridBelt } from '../../engine/types';
+import { ProjectMetadata, CoordinatePoint, Parcel, NigerianGridBelt, SiteFeature } from '../../engine/types';
 import { UserProfile } from '../../engine/auth/authTypes';
 import { Organization } from '../../engine/organization/orgTypes';
 import { FeatureId } from '../../engine/subscription/featureGating';
@@ -7,11 +7,13 @@ import { generateAutoCADScript } from '../../engine/exporters/scrExporter';
 import { generateDXF } from '../../engine/exporters/dxfExporter';
 import { exportCoordinatesToCSV, downloadFile } from '../../engine/exporters/csvExporter';
 import { MenuBar } from './MenuBar';
-import { Compass, Settings, Save, Globe, User, LogOut, Crown, ChevronDown, Building2, Plus, FolderKanban } from 'lucide-react';
+import { TIER_LABEL } from '../../../shared/pricing';
+import { Settings, Save, Globe, User, LogOut, Crown, ChevronDown, Building2, Plus, FolderKanban, Menu, X, Share2 } from 'lucide-react';
 
 interface HeaderProps {
   project: ProjectMetadata;
   points: CoordinatePoint[];
+  features?: SiteFeature[];
   parcels: Parcel[];
   autoSaveEnabled: boolean;
   lastSavedTime: string | null;
@@ -31,6 +33,7 @@ interface HeaderProps {
   onOpenSetout: () => void;
   onOpenDatumTransform: () => void;
   onOpenEarthView?: () => void;
+  onOpenCompare?: () => void;
   onOpenAlignment: () => void;
   onOpenVerticalAlignment: () => void;
   onOpenSubdivision: () => void;
@@ -62,11 +65,16 @@ interface HeaderProps {
   onToggleLeft: () => void;
   onToggleRight: () => void;
   onToggleMaximize: () => void;
+  /** Opens the Share dialog for the open project. */
+  onOpenShare?: () => void;
+  /** Pending access requests across the user's projects (badge on Share). */
+  pendingRequests?: number;
 }
 
 export const Header: React.FC<HeaderProps> = ({
   project,
   points,
+  features = [],
   parcels,
   autoSaveEnabled,
   lastSavedTime,
@@ -83,6 +91,7 @@ export const Header: React.FC<HeaderProps> = ({
   onOpenSetout,
   onOpenDatumTransform,
   onOpenEarthView = () => {},
+  onOpenCompare,
   onOpenAlignment,
   onOpenVerticalAlignment,
   onOpenSubdivision,
@@ -113,18 +122,21 @@ export const Header: React.FC<HeaderProps> = ({
   isRightVisible,
   onToggleLeft,
   onToggleRight,
-  onToggleMaximize
+  onToggleMaximize,
+  onOpenShare,
+  pendingRequests = 0
 }) => {
   const [showSettingsModal, setShowSettingsModal] = useState(false);
   const [showUserDropdown, setShowUserDropdown] = useState(false);
   const [showWorkspaceDropdown, setShowWorkspaceDropdown] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   const handleExportSCR = () => {
     if (points.length === 0) {
       alert('Cannot export AutoCAD Script: No survey coordinates exist.');
       return;
     }
-    const scr = generateAutoCADScript(project, points, parcels);
+    const scr = generateAutoCADScript(project, points, parcels, features);
     downloadFile(scr, `${project.code || 'SURVPACK'}_LAYOUT.SCR`, 'text/plain');
   };
 
@@ -133,7 +145,7 @@ export const Header: React.FC<HeaderProps> = ({
       alert('Cannot export DXF Drawing: No survey coordinates exist.');
       return;
     }
-    const dxf = generateDXF(project, points, parcels);
+    const dxf = generateDXF(project, points, parcels, features);
     downloadFile(dxf, `${project.code || 'SURVPACK'}_PLAN.DXF`, 'application/dxf');
   };
 
@@ -142,22 +154,38 @@ export const Header: React.FC<HeaderProps> = ({
       alert('Cannot export CSV: No survey coordinates exist.');
       return;
     }
-    const csv = exportCoordinatesToCSV(points);
+    const csv = exportCoordinatesToCSV(points, features);
     downloadFile(csv, `${project.code || 'SURVPACK'}_COORDINATES.CSV`, 'text/csv');
   };
 
   return (
-    <header className="app-header">
+    <header className={`app-header ${mobileMenuOpen ? 'mobile-menu-open' : ''}`}>
       <div className="header-left">
+        <button
+          className="icon-btn header-hamburger"
+          aria-label={mobileMenuOpen ? 'Close menu' : 'Open menu'}
+          aria-expanded={mobileMenuOpen}
+          onClick={() => setMobileMenuOpen(o => !o)}
+        >
+          {mobileMenuOpen ? <X size={20} /> : <Menu size={20} />}
+        </button>
         <div className="brand-logo">
-          <Compass size={20} className="text-emerald animate-pulse" />
+          <img src="/icons/icon.svg" width={26} height={26} alt="" aria-hidden="true" className="brand-mark" />
           <div className="brand-text">
-            <span className="brand-title">NSurvey</span>
-            <span className="brand-badge">Pro</span>
+            <span className="brand-title">Sealed<span className="brand-title-accent">Plan</span></span>
+            {currentUser && currentUser.subscriptionTier !== 'COMMUNITY' && (
+              <span className="brand-badge">{TIER_LABEL[currentUser.subscriptionTier]}</span>
+            )}
           </div>
         </div>
 
-        {/* Traditional Desktop CAD Application Menu Bar */}
+        {/* Traditional Desktop CAD Application Menu Bar (a slide-down drawer on phones) */}
+        <div
+          className="menubar-host"
+          onClick={(e) => {
+            if ((e.target as HTMLElement).closest('.menu-dropdown-item')) setMobileMenuOpen(false);
+          }}
+        >
         <MenuBar
           onNewProject={onNewProject}
           onOpenProjectLibrary={onOpenProjectLibrary}
@@ -186,6 +214,7 @@ export const Header: React.FC<HeaderProps> = ({
           onOpenSetout={onOpenSetout}
           onOpenDatumTransform={onOpenDatumTransform}
           onOpenEarthView={onOpenEarthView}
+          onOpenCompare={onOpenCompare}
           onOpenAlignment={onOpenAlignment}
           onOpenVerticalAlignment={onOpenVerticalAlignment}
           onOpenSubdivision={onOpenSubdivision}
@@ -202,6 +231,7 @@ export const Header: React.FC<HeaderProps> = ({
           onRequestUpgrade={onRequestUpgrade}
           onOpenSurvpackImporter={onOpenSurvpackImporter}
         />
+        </div>
       </div>
 
       {/* Center Zone: Project Context & State Telemetry */}
@@ -310,6 +340,18 @@ export const Header: React.FC<HeaderProps> = ({
 
       {/* Right Zone: User Account & Profile */}
       <div className="header-right">
+        {onOpenShare && (
+          <button
+            className="header-share-btn"
+            onClick={onOpenShare}
+            title={pendingRequests ? `Share · ${pendingRequests} access request(s) waiting` : 'Share this project'}
+            aria-label={pendingRequests ? `Share, ${pendingRequests} access requests waiting` : 'Share'}
+          >
+            <Share2 size={13} />
+            <span className="header-share-label">Share</span>
+            {pendingRequests > 0 && <span className="header-badge">{pendingRequests > 9 ? '9+' : pendingRequests}</span>}
+          </button>
+        )}
         {/* User Account / Profile Button */}
         {currentUser ? (
           <div style={{ position: 'relative' }}>

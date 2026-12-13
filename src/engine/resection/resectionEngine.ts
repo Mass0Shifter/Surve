@@ -4,7 +4,7 @@
  * and COGO Intersections (Bearing-Bearing, Distance-Distance, Bearing-Distance).
  */
 
-import { CoordinatePoint } from '../types';
+import { CoordinatePoint } from '../types.js';
 
 export interface ResectionTargetObs {
   targetPointId: string;

@@ -6,9 +6,9 @@
  * leader line generation, and manual drag-offset persistence.
  */
 
-import { CoordinatePoint, Parcel } from '../types';
-import { computeParcel } from '../cogo';
-import { formatParcelAreaLines, TdpAreaUnitFormat, TdpAreaUnitLabel } from '../pdf/tdpGenerator';
+import { CoordinatePoint, Parcel } from '../types.js';
+import { computeParcel } from '../cogo.js';
+import { formatParcelAreaLines, TdpAreaUnitFormat, TdpAreaUnitLabel } from '../pdf/tdpGenerator.js';
 
 export interface BoundingBox {
   x: number;

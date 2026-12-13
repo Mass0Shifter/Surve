@@ -3,9 +3,11 @@
  * Provides comprehensive JSON compression, metadata preservation, and validation.
  */
 
-import { ProjectMetadata, CoordinatePoint, Parcel, CadLayers, TdpProjectConfig } from '../types';
+import { ProjectMetadata, CoordinatePoint, Parcel, CadLayers, TdpProjectConfig, SiteFeature } from '../types.js';
+import { sanitizeFeatures } from '../features/siteFeatures.js';
 
-export const NSURV_BUNDLE_VERSION = '1.0.0';
+/** 1.1.0 added optional `features` and point `role`. Older bundles load with features = []. */
+export const NSURV_BUNDLE_VERSION = '1.1.0';
 
 export interface NSurveyBundleScope {
   ownerUserId?: string;
@@ -23,6 +25,8 @@ export interface NSurveyBundle {
   project: ProjectMetadata;
   points: CoordinatePoint[];
   parcels: Parcel[];
+  /** Site features (buildings, rocks…). Missing in bundles before 1.1.0. */
+  features?: SiteFeature[];
   layers?: CadLayers;
   tdpConfig?: TdpProjectConfig;
   notes?: string;
@@ -40,13 +44,14 @@ export function serializeNSurvBundle(
     layers?: CadLayers;
     tdpConfig?: TdpProjectConfig;
     notes?: string;
+    features?: SiteFeature[];
   }
 ): string {
   const bundle: NSurveyBundle = {
     format: 'NSURVEY_PROJECT_BUNDLE',
     version: NSURV_BUNDLE_VERSION,
     exportedAt: Date.now(),
-    app: 'NSurvey PRO Geomatics Suite',
+    app: 'SealedPlan',
     scope: options?.scope,
     project: {
       ...project,
@@ -54,6 +59,7 @@ export function serializeNSurvBundle(
     },
     points,
     parcels,
+    features: options?.features ?? [],
     layers: options?.layers,
     tdpConfig: options?.tdpConfig,
     notes: options?.notes
@@ -70,7 +76,7 @@ export function parseNSurvBundle(rawContent: string): NSurveyBundle {
     const parsed = JSON.parse(rawContent);
 
     if (parsed.format !== 'NSURVEY_PROJECT_BUNDLE' && !parsed.project && !parsed.points) {
-      throw new Error('Invalid project file format. Expected a valid .nsurv or NSurvey project bundle.');
+      throw new Error('Invalid project file format. Expected a valid .nsurv or SealedPlan project bundle.');
     }
 
     // Normalization for backward compatibility
@@ -96,6 +102,7 @@ export function parseNSurvBundle(rawContent: string): NSurveyBundle {
       },
       points: Array.isArray(parsed.points) ? parsed.points : [],
       parcels: Array.isArray(parsed.parcels) ? parsed.parcels : [],
+      features: sanitizeFeatures(parsed.features),
       layers: parsed.layers,
       tdpConfig: parsed.tdpConfig,
       notes: parsed.notes
@@ -119,6 +126,7 @@ export function downloadNSurvBundle(
     layers?: CadLayers;
     tdpConfig?: TdpProjectConfig;
     notes?: string;
+    features?: SiteFeature[];
   }
 ): void {
   const json = serializeNSurvBundle(project, points, parcels, options);
@@ -167,8 +175,8 @@ export function serializeProjectPack(
     format: 'NSURVEY_PROJECT_PACK',
     version: NSURV_BUNDLE_VERSION,
     exportedAt: Date.now(),
-    app: 'NSurvey PRO Geomatics Suite',
-    packTitle: options?.packTitle || `NSurvey Project Pack (${projects.length} Jobs)`,
+    app: 'SealedPlan',
+    packTitle: options?.packTitle || `SealedPlan Project Pack (${projects.length} Jobs)`,
     organizationId: options?.organizationId,
     organizationName: options?.organizationName,
     exportedBy: options?.exportedBy,

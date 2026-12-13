@@ -1,5 +1,5 @@
 import React, { useState, useMemo, useCallback, useEffect, useRef } from 'react';
-import { ProjectMetadata, CoordinatePoint, Parcel, TdpProjectConfig } from '../../engine/types';
+import { ProjectMetadata, CoordinatePoint, Parcel, TdpProjectConfig, SiteFeature } from '../../engine/types';
 import {
   generateTitleDeedPlanPDF,
   generateCoordinateSchedulePDF,
@@ -74,6 +74,9 @@ interface TitleDeedPlanModalProps {
   initialTdpConfig?: TdpProjectConfig;
   onSaveTdpConfig?: (config: TdpProjectConfig) => void;
   onClose: () => void;
+  /** Site features and the full point list they reference (points above are beacons only). */
+  features?: SiteFeature[];
+  featurePoints?: CoordinatePoint[];
 }
 
 export const TitleDeedPlanModal: React.FC<TitleDeedPlanModalProps> = ({
@@ -87,8 +90,11 @@ export const TitleDeedPlanModal: React.FC<TitleDeedPlanModalProps> = ({
   initialSelectedParcelId,
   initialTdpConfig,
   onSaveTdpConfig,
-  onClose
+  onClose,
+  features = [],
+  featurePoints
 }) => {
+  const [showFeatures, setShowFeatures] = useState<boolean>(false);
   // Navigation Tabs: 'specs' (Plan Specs & Layout) | 'design' (Design & Template Studio) | 'layers' (Element Layers Inspector)
   const [activeTab, setActiveTab] = useState<'specs' | 'design' | 'layers'>('specs');
   const [selectedPlotFilter, setSelectedPlotFilter] = useState<string>('ALL');
@@ -821,10 +827,12 @@ export const TitleDeedPlanModal: React.FC<TitleDeedPlanModalProps> = ({
       },
       elementTransforms,
       enableCollisionDeconfliction,
-      previewPixelsPerMeter: pixelsPerMeter
+      previewPixelsPerMeter: pixelsPerMeter,
+      features,
+      showFeatures
     };
 
-    const doc = generateTitleDeedPlanPDF(project, points, parcels, opts);
+    const doc = generateTitleDeedPlanPDF(project, showFeatures && featurePoints ? featurePoints : points, parcels, opts);
     const fileName = `${project.code || 'TDP'}_${planType === 'single_plot' ? (selectedParcel?.plotNumber || 'PLOT') : planType === 'selected_plots' ? 'SELECTED_PLOTS' : 'LAYOUT'}.pdf`;
     doc.save(fileName);
   };
@@ -858,11 +866,13 @@ export const TitleDeedPlanModal: React.FC<TitleDeedPlanModalProps> = ({
       },
       elementTransforms,
       enableCollisionDeconfliction,
-      previewPixelsPerMeter: pixelsPerMeter
+      previewPixelsPerMeter: pixelsPerMeter,
+      features,
+      showFeatures
     };
 
     // Generate crisp vector PDF and trigger clean print window
-    const doc = generateTitleDeedPlanPDF(project, points, parcels, opts);
+    const doc = generateTitleDeedPlanPDF(project, showFeatures && featurePoints ? featurePoints : points, parcels, opts);
     doc.autoPrint();
     const blobUrl = doc.output('bloburl');
     window.open(blobUrl, '_blank');
@@ -1186,6 +1196,17 @@ export const TitleDeedPlanModal: React.FC<TitleDeedPlanModalProps> = ({
                       />
                       <span>Geodetic Grid Crosses ({gridStep}m intervals)</span>
                     </label>
+
+                    {features.length > 0 && (
+                      <label className="checkbox-label" style={{ margin: 0 }} title="Drawn hatched inside the plot on the PDF; never listed in the beacon schedule">
+                        <input
+                          type="checkbox"
+                          checked={showFeatures}
+                          onChange={(e) => setShowFeatures(e.target.checked)}
+                        />
+                        <span>Show buildings/features on the PDF ({features.length})</span>
+                      </label>
+                    )}
                   </div>
 
                   {/* Cadastral Sheet Index Badge */}
@@ -1720,7 +1741,7 @@ export const TitleDeedPlanModal: React.FC<TitleDeedPlanModalProps> = ({
                                 ...layoutArrangement,
                                 fctConfig: { ...layoutArrangement.fctConfig, layoutName: e.target.value }
                               })}
-                              placeholder="CKC EXT.   LAYOUT"
+                              placeholder="e.g. SUNRISE ESTATE LAYOUT"
                               style={{ fontSize: '9.5px', padding: '3px 6px', background: 'rgba(15, 23, 42, 0.5)', border: '1px solid rgba(148, 163, 184, 0.2)', borderRadius: '4px', color: '#f8fafc' }}
                             />
                           </div>
@@ -3284,7 +3305,7 @@ export const TitleDeedPlanModal: React.FC<TitleDeedPlanModalProps> = ({
                               FEDERAL CAPITAL TERRITORY
                             </div>
                             <div style={{ fontSize: '9px', fontWeight: 'bold', color: '#0f172a', marginTop: '2px', letterSpacing: '0.04em' }}>
-                              RIGHT OF OCCUPANCY NO. {fct.rOfONumber || 'FCT RLA/ 2002/ 016'}
+                              RIGHT OF OCCUPANCY NO. {fct.rOfONumber || '________'}
                             </div>
                             <div style={{ fontSize: '8.5px', fontWeight: 'bold', color: '#1e293b', marginTop: '2px' }}>
                               PLAN SHEWING PLOT NO. {plotNo} {fct.districtArea || 'GWAGWALADA'} {fct.cadastralZone || 'CADASTRAL ZONE 04-07'}
@@ -3300,10 +3321,10 @@ export const TitleDeedPlanModal: React.FC<TitleDeedPlanModalProps> = ({
                           </div>
                         );
                       } else if (tmpl === 'shewing_property' || layoutArrangement.preset === 'surcon_standard') {
-                        const client = (layoutArrangement.clientName || targetParcels[0]?.ownerName || 'MR. & MRS. TUNDE BAKARE').toUpperCase();
-                        const loc1 = (layoutArrangement.locationLocality || project.location || 'AT OFF OLD IFE ROAD, KUMAPAYI AREA, OLODO').toUpperCase();
-                        const loc2 = (layoutArrangement.locationLgaState || 'EGBEDA LOCAL GOVERNMENT, OYO STATE').toUpperCase();
-                        const origin = layoutArrangement.originDatumName || 'ORIGIN: - OYO SOUTH BEACON (OSB 12T) NATIONAL CADASTRAL DATUM';
+                        const client = (layoutArrangement.clientName || targetParcels[0]?.ownerName || project.clientName || '______________________').toUpperCase();
+                        const loc1 = (layoutArrangement.locationLocality || project.location || '______________________').toUpperCase();
+                        const loc2 = (layoutArrangement.locationLgaState || '').toUpperCase();
+                        const origin = layoutArrangement.originDatumName || '';
                         return (
                           <div className="tdp-plan-header" style={{ textAlign: 'center', padding: '6px 10px 4px', borderBottom: 'none' }}>
                             <div style={{ fontSize: '10.5px', fontWeight: 'bold', letterSpacing: '0.06em', color: '#0f172a', textTransform: 'uppercase' }}>
@@ -4582,7 +4603,7 @@ export const TitleDeedPlanModal: React.FC<TitleDeedPlanModalProps> = ({
                                 <div style={{ fontFamily: 'monospace' }}>N = {originPt.northing.toLocaleString('en-US', { minimumFractionDigits: 3, maximumFractionDigits: 3 })}</div>
                                 <div style={{ fontFamily: 'monospace' }}>E = {originPt.easting.toLocaleString('en-US', { minimumFractionDigits: 3, maximumFractionDigits: 3 })}</div>
                                 <div>{fct.coordinateSystemText || 'COORDINATE SYSTEM UTM 32N'}</div>
-                                <div style={{ fontWeight: 'bold', marginTop: '3px' }}>SURVEYED BY: {(project.surveyFirm || 'C. S. AGHA & ASSOCIATES').toUpperCase()}</div>
+                                <div style={{ fontWeight: 'bold', marginTop: '3px' }}>SURVEYED BY: {(project.surveyFirm || '').toUpperCase()}</div>
                                 <div>DRAWN BY: {fct.drawnBy || '___________________'}</div>
                                 <div>CHECKED BY: {fct.checkedBy || '_________________'}</div>
                                 <div>PASSED BY: {fct.passedBy || '__________________'}</div>
@@ -4608,7 +4629,7 @@ export const TitleDeedPlanModal: React.FC<TitleDeedPlanModalProps> = ({
                                     {fct.cadastralMapScaleText || `CADASTRAL MAP 1: ${effectiveScaleRatio}`}
                                   </div>
                                   <div style={{ border: '1.5px solid #0f172a', padding: '4px 12px', fontWeight: 'bold', fontSize: '9px', letterSpacing: '0.06em' }}>
-                                    {(fct.layoutName || project.title || 'CKC EXT.   LAYOUT').toUpperCase()}
+                                    {(fct.layoutName || project.title || '').toUpperCase()}
                                   </div>
                                 </div>
                               </div>

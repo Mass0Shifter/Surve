@@ -94,7 +94,7 @@ export const SurvPackMigrationModal: React.FC<SurvPackMigrationModalProps> = ({
       format: 'NSURVEY_PROJECT_BUNDLE' as const,
       version: '1.0.0',
       exportedAt: Date.now(),
-      app: 'NSurvey PRO Geomatics Suite',
+      app: 'SealedPlan',
       scope: {
         ownerUserId: currentUser?.id || 'guest',
         ownerName: currentUser?.fullName || 'Licensed Surveyor',

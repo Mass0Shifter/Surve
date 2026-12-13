@@ -1,5 +1,5 @@
-import { CoordinatePoint, BearingDistance, Parcel, ParcelComputationResult } from './types';
-import { decimalToDMS } from './formats';
+import { CoordinatePoint, BearingDistance, Parcel, ParcelComputationResult } from './types.js';
+import { decimalToDMS } from './formats.js';
 
 /**
  * Coordinate Inversing: Computes delta easting, delta northing, horizontal distance,

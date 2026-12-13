@@ -1,5 +1,5 @@
 import React, { useState, useMemo, useRef } from 'react';
-import { CoordinatePoint, Parcel, ProjectMetadata, NigerianGridBelt } from '../../engine/types';
+import { CoordinatePoint, Parcel, ProjectMetadata, NigerianGridBelt, SiteFeature } from '../../engine/types';
 import { computeParcel } from '../../engine/cogo';
 import {
   Layers,
@@ -30,6 +30,7 @@ import {
   ParcelCsvParseResult
 } from '../../engine/importer/parcelCsvImporter';
 import { generateParcelsDXF } from '../../engine/exporters/dxfExporter';
+import { formatAreaIn } from '../../engine/landUnits';
 import { generateParcelsSCR } from '../../engine/exporters/scrExporter';
 
 interface ParcelInspectorProps {
@@ -42,6 +43,8 @@ interface ParcelInspectorProps {
   onUpdateParcel: (updatedParcel: Parcel) => boolean;
   onDeleteParcel: (id: string) => void;
   onBatchImportParcels?: (importedParcels: Parcel[], importedPoints?: CoordinatePoint[], mode?: 'update' | 'append') => void;
+  /** Site features, so plot DXF/SCR exports include the buildings inside each plot. */
+  features?: SiteFeature[];
 }
 
 export const ParcelInspector: React.FC<ParcelInspectorProps> = ({
@@ -53,7 +56,8 @@ export const ParcelInspector: React.FC<ParcelInspectorProps> = ({
   onAddParcel,
   onUpdateParcel,
   onDeleteParcel,
-  onBatchImportParcels
+  onBatchImportParcels,
+  features = []
 }) => {
   const [searchQuery, setSearchQuery] = useState('');
   const [sortBy, setSortBy] = useState<'plot_asc' | 'plot_desc' | 'area_desc' | 'area_asc' | 'beacons_desc'>('plot_asc');
@@ -109,10 +113,10 @@ export const ParcelInspector: React.FC<ParcelInspectorProps> = ({
       : `${targetParcelsToExport.length}_PARCELS`;
 
     if (exportFormat === 'dxf') {
-      const dxf = generateParcelsDXF(defaultProject, points, targetParcelsToExport);
+      const dxf = generateParcelsDXF(defaultProject, points, targetParcelsToExport, features);
       downloadFile(dxf, `${baseName}.dxf`, 'application/dxf');
     } else if (exportFormat === 'scr') {
-      const scr = generateParcelsSCR(defaultProject, points, targetParcelsToExport);
+      const scr = generateParcelsSCR(defaultProject, points, targetParcelsToExport, features);
       downloadFile(scr, `${baseName}.scr`, 'text/plain');
     } else {
       if (csvExportType === 'manifest') {
@@ -145,10 +149,10 @@ export const ParcelInspector: React.FC<ParcelInspectorProps> = ({
 
     const baseName = p.plotNumber.replace(/\s+/g, '_');
     if (fmt === 'dxf') {
-      const dxf = generateParcelsDXF(defaultProject, points, [p]);
+      const dxf = generateParcelsDXF(defaultProject, points, [p], features);
       downloadFile(dxf, `${baseName}.dxf`, 'application/dxf');
     } else {
-      const scr = generateParcelsSCR(defaultProject, points, [p]);
+      const scr = generateParcelsSCR(defaultProject, points, [p], features);
       downloadFile(scr, `${baseName}.scr`, 'text/plain');
     }
   };
@@ -590,7 +594,7 @@ export const ParcelInspector: React.FC<ParcelInspectorProps> = ({
               <div className="stat-val-highlight">
                 {computation.areaSquareMeters.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} m²
               </div>
-              <div className="stat-sub">{computation.areaHectares.toFixed(4)} Hectares</div>
+              <div className="stat-sub">{computation.areaHectares.toFixed(4)} ha · {formatAreaIn(computation.areaSquareMeters, 'acre')} · {formatAreaIn(computation.areaSquareMeters, 'plot')}</div>
             </div>
             <div className="stat-card">
               <div className="stat-label">Perimeter & Closure</div>

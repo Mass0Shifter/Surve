@@ -1,7 +1,9 @@
-import { CoordinatePoint, Parcel, ProjectMetadata } from '../types';
-import { computeParcel, computeExtents } from '../cogo';
-import { determineCadastralSheets, CadastralSheetInfo } from '../cadastral/sheetIndex';
-import { getDatumBeltName } from '../datums';
+import { CoordinatePoint, Parcel, ProjectMetadata, SiteFeature } from '../types.js';
+import { isDetailPoint, featureKindInfo, featureVertices, effectiveGeometry, centroid, DETAIL_POINT_CAD_LAYER } from '../features/siteFeatures.js';
+import { featuresInParcels } from './dxfExporter.js';
+import { computeParcel, computeExtents } from '../cogo.js';
+import { determineCadastralSheets, CadastralSheetInfo } from '../cadastral/sheetIndex.js';
+import { getDatumBeltName } from '../datums.js';
 
 /**
  * Generates an AutoCAD Script (.SCR) file that precisely automates the creation of
@@ -11,7 +13,8 @@ import { getDatumBeltName } from '../datums';
 export function generateAutoCADScript(
   _project: ProjectMetadata,
   points: CoordinatePoint[],
-  parcels: Parcel[]
+  parcels: Parcel[],
+  features: SiteFeature[] = []
 ): string {
   const extents = computeExtents(points);
   const buffer = Math.max(20, extents.width * 0.1);
@@ -54,15 +57,25 @@ export function generateAutoCADScript(
     }
   }
 
+  const beacons = points.filter(p => !isDetailPoint(p));
+  const details = points.filter(isDetailPoint);
+
   // 2. Beacons Layer
   lines.push('CLAYER BEACONS');
-  for (const pt of points) {
+  for (const pt of beacons) {
     lines.push(`POINT ${pt.easting.toFixed(3)},${pt.northing.toFixed(3)}`);
+  }
+
+  // 2b. Detail points (feature corners) on their own layer
+  if (details.length) {
+    lines.push(`-LAYER N ${DETAIL_POINT_CAD_LAYER} C 8 ${DETAIL_POINT_CAD_LAYER} `);
+    lines.push(`CLAYER ${DETAIL_POINT_CAD_LAYER}`);
+    for (const pt of details) lines.push(`POINT ${pt.easting.toFixed(3)},${pt.northing.toFixed(3)}`);
   }
 
   // 3. Annotations Layer (Beacon IDs & Coordinates)
   lines.push('CLAYER ANNOTATIONS');
-  for (const pt of points) {
+  for (const pt of beacons) {
     // Bottom-Center text offset by 0.8m above beacon marker (100% Horizontal)
     lines.push(`TEXT J BC ${pt.easting.toFixed(3)},${(pt.northing + 0.8).toFixed(3)} 1.2 0 ${pt.id}`);
   }
@@ -87,6 +100,24 @@ export function generateAutoCADScript(
     lines.push(`TEXT J MC ${centE.toFixed(3)},${(centN - 5.0).toFixed(3)} 1.2 0 Area: ${comp.areaSquareMeters.toFixed(2)} sq.m`);
   }
 
+  // 5. Site features, one layer per kind
+  for (const f of features) {
+    if (f.hidden) continue;
+    const verts = featureVertices(f, points);
+    if (!verts.length) continue;
+    const layer = featureKindInfo(f.kind).cadLayer;
+    const geom = effectiveGeometry(f, verts.length);
+    lines.push(`-LAYER N ${layer} C 30 ${layer} `);
+    lines.push(`CLAYER ${layer}`);
+    if (geom === 'point') {
+      lines.push(`POINT ${verts[0].easting.toFixed(3)},${verts[0].northing.toFixed(3)}`);
+    } else {
+      lines.push(`PLINE ${verts.map(v => `${v.easting.toFixed(3)},${v.northing.toFixed(3)}`).join(' ')}${geom === 'polygon' ? ' C' : ' '}`);
+    }
+    const c = geom === 'polygon' ? centroid(verts.map(v => ({ x: v.easting, y: v.northing }))) : { x: verts[0].easting, y: verts[0].northing + 1 };
+    lines.push(`TEXT J MC ${c.x.toFixed(3)},${c.y.toFixed(3)} 1.0 0 ${f.name}`);
+  }
+
   lines.push('ZOOM E');
 
   return lines.filter(l => l.trim().length > 0).join('\r\n') + '\r\n';
@@ -98,18 +129,22 @@ export function generateAutoCADScript(
 export function generateParcelsSCR(
   project: ProjectMetadata,
   points: CoordinatePoint[],
-  targetParcels: Parcel[]
+  targetParcels: Parcel[],
+  features: SiteFeature[] = []
 ): string {
   const pointMap = new Map(points.map(p => [p.id, p]));
   const ptIdSet = new Set<string>();
   targetParcels.forEach(p => p.pointIds.forEach(id => ptIdSet.add(id)));
+  const relevantFeatures = featuresInParcels(features, points, targetParcels);
+  relevantFeatures.forEach(f => f.pointIds.forEach(id => ptIdSet.add(id)));
   const relevantPoints = Array.from(ptIdSet).map(id => pointMap.get(id)).filter(Boolean) as CoordinatePoint[];
 
   const titleSuffix = targetParcels.length === 1 ? targetParcels[0].plotNumber : `${targetParcels.length}_PLOTS`;
   return generateAutoCADScript(
     { ...project, title: `${project.title || 'CAD'} - ${titleSuffix}` },
     relevantPoints,
-    targetParcels
+    targetParcels,
+    relevantFeatures
   );
 }
 

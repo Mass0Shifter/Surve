@@ -1,12 +1,13 @@
 import React from 'react';
 import { CadTool } from '../../engine/types';
-import { MousePointer, Hand, PlusCircle, Ruler, Compass, Globe, Undo2, Redo2, History, PanelLeft, PanelRight, Maximize2, Minimize2, Layers, FileText } from 'lucide-react';
+import { MousePointer, Hand, PlusCircle, Ruler, Compass, Globe, Undo2, Redo2, History, PanelLeft, PanelRight, Maximize2, Minimize2, Layers, FileText, Building2, GitCompare } from 'lucide-react';
 
 interface ToolbarProps {
   activeTool: CadTool;
   onSelectTool: (tool: CadTool) => void;
   onOpenCogo: () => void;
   onOpenEarthView?: () => void;
+  onOpenCompare?: () => void;
   onOpenTraverse?: () => void;
   onOpenCadStudio?: () => void;
   onOpenTdp?: () => void;
@@ -29,6 +30,7 @@ export const Toolbar: React.FC<ToolbarProps> = ({
   onSelectTool,
   onOpenCogo,
   onOpenEarthView = () => {},
+  onOpenCompare,
   onOpenTraverse,
   onOpenCadStudio,
   onOpenTdp,
@@ -51,6 +53,7 @@ export const Toolbar: React.FC<ToolbarProps> = ({
     { id: 'select', label: 'Select Object', icon: <MousePointer size={15} /> },
     { id: 'pan', label: 'Pan Viewport', icon: <Hand size={15} /> },
     { id: 'add_beacon', label: 'Add Beacon (Click Canvas)', icon: <PlusCircle size={15} /> },
+    { id: 'draw_feature', label: 'Draw Site Feature (building, rock, tree…)', icon: <Building2 size={15} /> },
     { id: 'measure', label: 'Measure Distance & Bearing', icon: <Ruler size={15} /> }
   ];
 
@@ -59,7 +62,7 @@ export const Toolbar: React.FC<ToolbarProps> = ({
       {/* Left: Workbench & In-Canvas Drawing Tools */}
       <div className="toolbar-left-tools">
         {/* Workbench Panel Toggles */}
-        <div className="tool-group">
+        <div className="tool-group tg-panels">
           <button
             className={`tool-btn ${isLeftVisible ? 'active' : ''}`}
             title={isLeftVisible ? 'Hide Coordinates Panel' : 'Show Coordinates Panel'}
@@ -89,7 +92,7 @@ export const Toolbar: React.FC<ToolbarProps> = ({
         <div className="tool-divider" />
 
         {/* Undo & Redo Group */}
-        <div className="tool-group">
+        <div className="tool-group tg-history">
           <button
             className="tool-btn"
             title="Undo (Ctrl+Z)"
@@ -123,7 +126,7 @@ export const Toolbar: React.FC<ToolbarProps> = ({
         <div className="tool-divider" />
 
         {/* CAD Navigation, Pointing, and Measurement Tools */}
-        <div className="tool-group">
+        <div className="tool-group tg-tools">
           {tools.map(t => {
             const isActive = activeTool === t.id;
             return (
@@ -131,6 +134,8 @@ export const Toolbar: React.FC<ToolbarProps> = ({
                 key={t.id}
                 className={`tool-btn ${isActive ? 'active' : ''}`}
                 title={t.label}
+                aria-label={t.label}
+                aria-pressed={isActive}
                 onClick={() => onSelectTool(t.id)}
               >
                 {t.icon}
@@ -143,14 +148,15 @@ export const Toolbar: React.FC<ToolbarProps> = ({
         <div className="tool-divider" />
 
         {/* COGO & Earth Satellite GIS Shortcuts */}
-        <div className="tool-group">
+        <div className="tool-group tg-shortcuts">
           <button
             className="tool-btn"
-            title="Open COGO Inversing & Forward Calculator"
+            title="Field Calculator: traverse, back-calc, inverse, area, units, angles"
+            aria-label="Open Field Calculator"
             onClick={onOpenCogo}
           >
             <Compass size={15} className="text-emerald" />
-            <span className="tool-btn-label">COGO</span>
+            <span className="tool-btn-label">Calc</span>
           </button>
 
           <button
@@ -161,6 +167,12 @@ export const Toolbar: React.FC<ToolbarProps> = ({
             <Globe size={15} className="text-cyan" />
             <span className="tool-btn-label">Earth View</span>
           </button>
+          {onOpenCompare && (
+            <button className="tool-btn" title="Compare Studio: compare two surveys of the same land" onClick={onOpenCompare}>
+              <GitCompare size={15} className="text-amber" />
+              <span className="tool-btn-label">Compare</span>
+            </button>
+          )}
         </div>
       </div>
 

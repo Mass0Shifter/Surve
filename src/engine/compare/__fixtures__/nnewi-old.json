@@ -1,0 +1,319 @@
+{
+ "source": "SealedPlan cloud project, exported 2026-12-13 via MCP get_project",
+ "code": "NNEWI-OLD",
+ "title": "Nnewi House Survey - OLD GPS readings",
+ "points": [
+  {
+   "id": "AH525",
+   "easting": 265831,
+   "northing": 668663,
+   "code": "BEACON"
+  },
+  {
+   "id": "AH22506",
+   "easting": 265846,
+   "northing": 668656,
+   "code": "BEACON"
+  },
+  {
+   "id": "AH22515",
+   "easting": 265842,
+   "northing": 668628,
+   "code": "BEACON"
+  },
+  {
+   "id": "AH524",
+   "easting": 265817,
+   "northing": 668639,
+   "code": "BEACON"
+  },
+  {
+   "id": "AH22507",
+   "easting": 265841,
+   "northing": 668603,
+   "code": "BEACON"
+  },
+  {
+   "id": "AH22508",
+   "easting": 265839,
+   "northing": 668603.002,
+   "code": "BEACON"
+  },
+  {
+   "id": "AH22509",
+   "easting": 265838,
+   "northing": 668601,
+   "code": "BEACON"
+  },
+  {
+   "id": "AH22511",
+   "easting": 265810,
+   "northing": 668605,
+   "code": "BEACON"
+  },
+  {
+   "id": "AH22510",
+   "easting": 265837,
+   "northing": 668600,
+   "code": "BEACON"
+  },
+  {
+   "id": "AH22512",
+   "easting": 265838,
+   "northing": 668598,
+   "code": "BEACON"
+  },
+  {
+   "id": "AH22514",
+   "easting": 265839,
+   "northing": 668568,
+   "code": "BEACON"
+  },
+  {
+   "id": "AH537",
+   "easting": 265813,
+   "northing": 668567,
+   "code": "BEACON"
+  },
+  {
+   "id": "AH523",
+   "easting": 265809,
+   "northing": 668598,
+   "code": "BEACON"
+  },
+  {
+   "id": "AH22513",
+   "easting": 265843,
+   "northing": 668597,
+   "code": "BEACON"
+  },
+  {
+   "id": "AH15801",
+   "easting": 265842,
+   "northing": 668601,
+   "code": "BEACON"
+  },
+  {
+   "id": "AH532",
+   "easting": 265863,
+   "northing": 668602,
+   "code": "BEACON"
+  },
+  {
+   "id": "AH533",
+   "easting": 265857,
+   "northing": 668585,
+   "code": "BEACON"
+  },
+  {
+   "id": "AH534",
+   "easting": 265869,
+   "northing": 668581,
+   "code": "BEACON"
+  },
+  {
+   "id": "AH535",
+   "easting": 265864,
+   "northing": 668569,
+   "code": "BEACON"
+  },
+  {
+   "id": "AH536",
+   "easting": 265847,
+   "northing": 668566,
+   "code": "BEACON"
+  },
+  {
+   "id": "1981",
+   "easting": 265815,
+   "northing": 668629,
+   "code": "BLDG",
+   "description": "Upstair house"
+  },
+  {
+   "id": "1980",
+   "easting": 265833,
+   "northing": 668627,
+   "code": "BLDG",
+   "description": "Upstair house"
+  },
+  {
+   "id": "1979",
+   "easting": 265832,
+   "northing": 668613,
+   "code": "BLDG",
+   "description": "Upstair house"
+  },
+  {
+   "id": "1978",
+   "easting": 265835,
+   "northing": 668611,
+   "code": "BLDG",
+   "description": "Upstair house"
+  },
+  {
+   "id": "1977",
+   "easting": 265833,
+   "northing": 668602,
+   "code": "BLDG",
+   "description": "Upstair house"
+  },
+  {
+   "id": "1976",
+   "easting": 265816,
+   "northing": 668607,
+   "code": "BLDG",
+   "description": "Upstair house"
+  },
+  {
+   "id": "964",
+   "easting": 265828,
+   "northing": 668600,
+   "code": "BLDG",
+   "description": "Ugo bungalow"
+  },
+  {
+   "id": "965",
+   "easting": 265837,
+   "northing": 668599,
+   "code": "BLDG",
+   "description": "Ugo bungalow"
+  },
+  {
+   "id": "963",
+   "easting": 265830,
+   "northing": 668589,
+   "code": "BLDG",
+   "description": "Ugo bungalow"
+  },
+  {
+   "id": "962",
+   "easting": 265832,
+   "northing": 668589.01,
+   "code": "BLDG",
+   "description": "Ugo bungalow"
+  },
+  {
+   "id": "1966",
+   "easting": 265839.001,
+   "northing": 668596,
+   "code": "BLDG",
+   "description": "Kitchen"
+  },
+  {
+   "id": "1967",
+   "easting": 265839,
+   "northing": 668595,
+   "code": "BLDG",
+   "description": "Kitchen"
+  },
+  {
+   "id": "1968",
+   "easting": 265835,
+   "northing": 668588,
+   "code": "BLDG",
+   "description": "Kitchen"
+  },
+  {
+   "id": "1969",
+   "easting": 265832,
+   "northing": 668587.002,
+   "code": "BLDG",
+   "description": "Kitchen"
+  },
+  {
+   "id": "1973",
+   "easting": 265845,
+   "northing": 668602,
+   "code": "BLDG",
+   "description": "Mama's bungalow"
+  },
+  {
+   "id": "1972",
+   "easting": 265853,
+   "northing": 668599,
+   "code": "BLDG",
+   "description": "Mama's bungalow"
+  },
+  {
+   "id": "1971",
+   "easting": 265851,
+   "northing": 668585,
+   "code": "BLDG",
+   "description": "Mama's bungalow"
+  },
+  {
+   "id": "1970",
+   "easting": 265839,
+   "northing": 668587,
+   "code": "BLDG",
+   "description": "Mama's bungalow"
+  },
+  {
+   "id": "1975",
+   "easting": 265840,
+   "northing": 668595,
+   "code": "BLDG",
+   "description": "Mama's bungalow"
+  },
+  {
+   "id": "1974",
+   "easting": 265840.003,
+   "northing": 668597,
+   "code": "BLDG",
+   "description": "Mama's bungalow"
+  }
+ ],
+ "parcels": [
+  {
+   "id": "M",
+   "plotNumber": "M",
+   "pointIds": [
+    "AH525",
+    "AH22506",
+    "AH22515",
+    "AH524"
+   ]
+  },
+  {
+   "id": "Q",
+   "plotNumber": "Q",
+   "pointIds": [
+    "AH524",
+    "AH22515",
+    "AH22507",
+    "AH22508",
+    "AH22509",
+    "AH22511"
+   ]
+  },
+  {
+   "id": "T",
+   "plotNumber": "T",
+   "pointIds": [
+    "AH22511",
+    "AH22509",
+    "AH22510",
+    "AH22512",
+    "AH22514",
+    "AH537",
+    "AH523"
+   ]
+  },
+  {
+   "id": "L",
+   "plotNumber": "L",
+   "pointIds": [
+    "AH22512",
+    "AH22513",
+    "AH15801",
+    "AH532",
+    "AH533",
+    "AH534",
+    "AH535",
+    "AH536",
+    "AH22514"
+   ]
+  }
+ ]
+}

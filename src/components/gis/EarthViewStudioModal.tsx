@@ -1,10 +1,11 @@
 import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
-import { CoordinatePoint, Parcel, ProjectMetadata, NigerianGridBelt } from '../../engine/types';
+import { CoordinatePoint, Parcel, ProjectMetadata, NigerianGridBelt, SiteFeature } from '../../engine/types';
 import {
   reprojectProjectPointsToWGS84,
   reprojectParcelsToWGS84,
+  reprojectFeaturesToWGS84,
   computeGisExtents,
   generateProjectGeoJson,
   generateProjectKml,
@@ -31,7 +32,7 @@ import {
 } from 'lucide-react';
 import { ErrorBoundary } from '../common/ErrorBoundary';
 
-type BasemapType = 'esri_satellite' | 'google_hybrid' | 'osm_standard' | 'carto_dark';
+type BasemapType = 'esri_satellite' | 'osm_standard' | 'carto_dark';
 
 interface BasemapDef {
   id: BasemapType;
@@ -46,28 +47,21 @@ const BASEMAP_REGISTRY: Record<BasemapType, BasemapDef> = {
     id: 'esri_satellite',
     name: 'Esri World Imagery (Satellite HD)',
     url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
-    attribution: 'Tiles &copy; Esri &mdash; DigitalGlobe, GeoEye, Earthstar Geographics',
+    attribution: 'Tiles &copy; Esri &mdash; Source: Esri, Maxar, Earthstar Geographics, and the GIS User Community',
     maxZoom: 19
-  },
-  google_hybrid: {
-    id: 'google_hybrid',
-    name: 'Google Satellite & Roads (Hybrid)',
-    url: 'https://mt1.google.com/vt/lyrs=y&x={x}&y={y}&z={z}',
-    attribution: '&copy; Google Maps Satellite',
-    maxZoom: 20
   },
   osm_standard: {
     id: 'osm_standard',
     name: 'OpenStreetMap (Streets & Topo)',
     url: 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',
-    attribution: '&copy; OpenStreetMap contributors',
+    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
     maxZoom: 19
   },
   carto_dark: {
     id: 'carto_dark',
     name: 'CartoDB Dark Matter (CAD High-Contrast)',
     url: 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',
-    attribution: '&copy; CARTO &copy; OSM',
+    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions">CARTO</a>',
     maxZoom: 19
   }
 };
@@ -80,6 +74,7 @@ interface EarthViewStudioModalProps {
   parcels: Parcel[];
   selectedParcelId: string | null;
   onSelectParcel: (id: string | null) => void;
+  features?: SiteFeature[];
 }
 
 export const EarthViewStudioModal: React.FC<EarthViewStudioModalProps> = ({
@@ -89,7 +84,8 @@ export const EarthViewStudioModal: React.FC<EarthViewStudioModalProps> = ({
   points,
   parcels,
   selectedParcelId,
-  onSelectParcel
+  onSelectParcel,
+  features = []
 }) => {
   // Map Container & Instance Refs
   const mapContainerRef = useRef<HTMLDivElement | null>(null);
@@ -146,6 +142,8 @@ export const EarthViewStudioModal: React.FC<EarthViewStudioModalProps> = ({
   const geoParcels = useMemo(() => {
     return reprojectParcelsToWGS84(parcels, geoPointsMap);
   }, [parcels, geoPointsMap]);
+
+  const geoFeatures = useMemo(() => reprojectFeaturesToWGS84(features, geoPointsMap), [features, geoPointsMap]);
 
   const extents = useMemo(() => {
     return computeGisExtents(geoPoints);
@@ -266,9 +264,23 @@ export const EarthViewStudioModal: React.FC<EarthViewStudioModalProps> = ({
       }
     }
 
+    // 1b. Site features (buildings, rocks…)
+    if (showParcels) {
+      for (const f of geoFeatures) {
+        const layer = f.geometry === 'point'
+          ? L.circleMarker(f.coordinates[0], { radius: 6, color: f.color, weight: 2, fillColor: f.color, fillOpacity: 0.35 })
+          : f.geometry === 'polyline'
+            ? L.polyline(f.coordinates, { color: f.color, weight: 2.5 })
+            : L.polygon(f.coordinates, { color: f.color, weight: 2, fillColor: f.color, fillOpacity: 0.25 });
+        layer.bindTooltip(`${f.name} (${f.kindLabel})`, { sticky: true, className: 'gis-tooltip' });
+        group.addLayer(layer);
+      }
+    }
+
     // 2. Render Beacons
     if (showBeacons) {
       for (const pt of geoPoints) {
+        if (pt.role === 'detail') continue;
         const marker = L.circleMarker([pt.lat, pt.lon], {
           radius: pt.isControl ? 7 : 5,
           fillColor: pt.isControl ? '#eab308' : '#ef4444',
@@ -324,7 +336,7 @@ export const EarthViewStudioModal: React.FC<EarthViewStudioModalProps> = ({
         }
       }
     }
-  }, [geoParcels, geoPoints, showParcels, showBeacons, showBeaconLabels, showBearings, selectedParcelId, onSelectParcel]);
+  }, [geoParcels, geoPoints, geoFeatures, showParcels, showBeacons, showBeaconLabels, showBearings, selectedParcelId, onSelectParcel]);
 
   // Zoom to Fit All Points
   const handleFitExtents = useCallback(() => {
@@ -345,7 +357,7 @@ export const EarthViewStudioModal: React.FC<EarthViewStudioModalProps> = ({
 
   // Export GeoJSON
   const handleExportGeoJson = () => {
-    const jsonStr = generateProjectGeoJson(geoPoints, geoParcels, project.title || 'Cadastral Survey');
+    const jsonStr = generateProjectGeoJson(geoPoints, geoParcels, project.title || 'Cadastral Survey', geoFeatures);
     const blob = new Blob([jsonStr], { type: 'application/geo+json' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
@@ -357,7 +369,7 @@ export const EarthViewStudioModal: React.FC<EarthViewStudioModalProps> = ({
 
   // Export KML
   const handleExportKml = () => {
-    const kmlStr = generateProjectKml(geoPoints, geoParcels, project.title || 'Cadastral Survey');
+    const kmlStr = generateProjectKml(geoPoints, geoParcels, project.title || 'Cadastral Survey', geoFeatures);
     const blob = new Blob([kmlStr], { type: 'application/vnd.google-earth.kml+xml' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
@@ -454,7 +466,6 @@ export const EarthViewStudioModal: React.FC<EarthViewStudioModalProps> = ({
                 onChange={e => setActiveBasemap(e.target.value as BasemapType)}
               >
                 <option value="esri_satellite">Esri World Imagery HD (Satellite)</option>
-                <option value="google_hybrid">Google Satellite &amp; Roads (Hybrid)</option>
                 <option value="osm_standard">OpenStreetMap (Streets &amp; Topo)</option>
                 <option value="carto_dark">CartoDB Dark Matter (High Contrast)</option>
               </select>

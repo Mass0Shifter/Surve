@@ -24,8 +24,7 @@ import {
   Printer,
   Calculator,
   Lock,
-  FolderArchive
-} from 'lucide-react';
+  FolderArchive, GitCompare } from 'lucide-react';
 import { NigerianGridBelt } from '../../engine/types';
 import { UserProfile } from '../../engine/auth/authTypes';
 import { FeatureId, hasFeatureAccess, getFeatureDefinition } from '../../engine/subscription/featureGating';
@@ -61,6 +60,7 @@ interface MenuBarProps {
   onOpenSetout: () => void;
   onOpenDatumTransform: () => void;
   onOpenEarthView: () => void;
+  onOpenCompare?: () => void;
   onOpenAlignment: () => void;
   onOpenVerticalAlignment: () => void;
   onOpenSubdivision: () => void;
@@ -109,6 +109,7 @@ export const MenuBar: React.FC<MenuBarProps> = ({
   onOpenSetout,
   onOpenDatumTransform,
   onOpenEarthView,
+  onOpenCompare,
   onOpenAlignment,
   onOpenVerticalAlignment,
   onOpenSubdivision,
@@ -179,7 +180,7 @@ export const MenuBar: React.FC<MenuBarProps> = ({
           gap: '3px'
         }}
       >
-        <Lock size={9} /> {def.minTier === 'ENTERPRISE' ? 'ENTERPRISE' : 'PRO'}
+        <Lock size={9} /> {def.minTier === 'ENTERPRISE' ? 'FIRM' : 'PRO'}
       </span>
     );
   };
@@ -257,7 +258,7 @@ export const MenuBar: React.FC<MenuBarProps> = ({
             <div className="menu-dropdown-item" onClick={() => handleAction(onLoadDemo)}>
               <div className="menu-item-left">
                 <RefreshCw size={14} className="text-emerald" />
-                <span>Load Demo Benchmark (CKC Extension)</span>
+                <span>Load Sample Project</span>
               </div>
             </div>
 
@@ -418,7 +419,7 @@ export const MenuBar: React.FC<MenuBarProps> = ({
             <div className="menu-dropdown-item" onClick={() => handleAction(onOpenCogo)}>
               <div className="menu-item-left">
                 <Calculator size={14} className="text-emerald" />
-                <span>COGO Coordinate Geometry &amp; Inversing Studio</span>
+                <span>Field Calculator (traverse, back-calc, area, units)</span>
               </div>
             </div>
 
@@ -463,6 +464,15 @@ export const MenuBar: React.FC<MenuBarProps> = ({
               </div>
               {renderTierBadge('EARTH_VIEW_STUDIO')}
             </div>
+
+            {onOpenCompare && (
+              <div className="menu-dropdown-item" onClick={onOpenCompare}>
+                <div className="menu-item-left">
+                  <GitCompare size={14} className="text-amber" />
+                  <span>Compare Studio (two surveys)</span>
+                </div>
+              </div>
+            )}
 
             <div className="menu-dropdown-item" onClick={() => checkAccessAndRun('DATUM_TRANSFORM', onOpenDatumTransform)}>
               <div className="menu-item-left">

@@ -1,9 +1,10 @@
-import jsPDF from 'jspdf';
-import { CoordinatePoint, Parcel, ProjectMetadata } from '../types';
-import { computeParcel, computeExtents } from '../cogo';
-import { getDatumBeltName } from '../datums';
-import { determineCadastralSheets } from '../cadastral/sheetIndex';
-import { computeCollisionFreeLayout } from '../cadastral/collisionEngine';
+import { jsPDF } from 'jspdf';
+import { CoordinatePoint, Parcel, ProjectMetadata, SiteFeature } from '../types.js';
+import { isDetailPoint, featureVertices, effectiveGeometry, centroid as featureCentroid } from '../features/siteFeatures.js';
+import { computeParcel, computeExtents } from '../cogo.js';
+import { getDatumBeltName } from '../datums.js';
+import { determineCadastralSheets } from '../cadastral/sheetIndex.js';
+import { computeCollisionFreeLayout } from '../cadastral/collisionEngine.js';
 
 export interface ParcelShadingStyle {
   fillColor?: string; // Hex color e.g. '#10b981'
@@ -226,7 +227,7 @@ export type TdpLayoutPreset =
 
 export interface TdpFctRofOConfig {
   rOfONumber?: string;         // e.g. "FCT RLA/ 2002/ 0184"
-  allotteeName?: string;       // e.g. "E-NOCK BAKSON KANAWA"
+  allotteeName?: string;       // allottee full name
   districtArea?: string;       // e.g. "GWAGWALADA"
   cadastralZone?: string;      // e.g. "CADASTRAL ZONE 04-07"
   zonalSurveyorTitle?: string; // e.g. "ZONAL LAND SURVEYOR"
@@ -406,8 +407,8 @@ export const TDP_LAYOUT_PRESETS: Record<string, TdpLayoutArrangement> = {
     northArrowMode: 'fct_needle',
     trueNorthStyle: 'TN',
     fctConfig: {
-      rOfONumber: 'FCT RLA/ 2002/ 0184',
-      allotteeName: 'E-NOCK BAKSON KANAWA',
+      rOfONumber: '',
+      allotteeName: '',
       districtArea: 'GWAGWALADA',
       cadastralZone: 'CADASTRAL ZONE 04-07',
       zonalSurveyorTitle: 'ZONAL LAND SURVEYOR',
@@ -415,8 +416,8 @@ export const TDP_LAYOUT_PRESETS: Record<string, TdpLayoutArrangement> = {
       drawnBy: '___________________',
       checkedBy: '_________________',
       passedBy: '__________________',
-      dateSurveyed: '27TH OF JUNE, 2002',
-      layoutName: 'CKC EXT.   LAYOUT',
+      dateSurveyed: '',
+      layoutName: '',
       cadastralMapScaleText: 'CADASTRAL MAP 1: 1000'
     }
   },
@@ -593,6 +594,15 @@ export interface TdpRenderOptions {
   parcelShadingOverrides?: Record<string, ParcelShadingStyle>;
   enableCollisionDeconfliction?: boolean;
   previewPixelsPerMeter?: number;
+  /** Site features (buildings, rocks…). Drawn only when showFeatures is on; never in the beacon schedule. */
+  features?: SiteFeature[];
+  showFeatures?: boolean;
+}
+
+/** Detail points (feature corners) never appear as beacons, unless a plot really uses them. */
+function beaconsForPlan(points: CoordinatePoint[], parcels: Parcel[]): CoordinatePoint[] {
+  const used = new Set(parcels.flatMap(p => p.pointIds));
+  return points.filter(p => !isDetailPoint(p) || used.has(p.id));
 }
 
 /**
@@ -660,6 +670,8 @@ export function generateTitleDeedPlanPDF(
 ): jsPDF {
   const style = { ...DEFAULT_TDP_STYLE, ...(options.style || {}) };
   const layout = { ...DEFAULT_TDP_LAYOUT, ...(options.layout || {}) };
+  const allPoints = points;
+  points = beaconsForPlan(points, parcels);
   const doc = new jsPDF({
     orientation: options.orientation,
     unit: 'mm',
@@ -760,10 +772,10 @@ export function generateTitleDeedPlanPDF(
     doc.text(fct.zonalSurveyorTitle || 'ZONAL LAND SURVEYOR', pageWidth / 2, headerY + 33, { align: 'center' });
 
   } else if (isShewingProperty) {
-    const client = (layout.clientName || selectedParcel?.ownerName || targetParcels[0]?.ownerName || 'MR. & MRS. TUNDE BAKARE').toUpperCase();
-    const loc1 = (layout.locationLocality || project.location || 'AT OFF OLD IFE ROAD, KUMAPAYI AREA, OLODO').toUpperCase();
-    const loc2 = (layout.locationLgaState || 'EGBEDA LOCAL GOVERNMENT, OYO STATE').toUpperCase();
-    const origin = layout.originDatumName || 'ORIGIN: - OYO SOUTH BEACON (OSB 12T) NATIONAL CADASTRAL DATUM';
+    const client = (layout.clientName || selectedParcel?.ownerName || targetParcels[0]?.ownerName || project.clientName || '______________________').toUpperCase();
+    const loc1 = (layout.locationLocality || project.location || '______________________').toUpperCase();
+    const loc2 = (layout.locationLgaState || '').toUpperCase();
+    const origin = layout.originDatumName || '';
 
     // Line 1: Header Title
     doc.setFont('helvetica', 'bold');
@@ -1502,6 +1514,49 @@ export function generateTitleDeedPlanPDF(
     }
   }
 
+  // 7b. Site features (optional, off by default): hatched footprints inside the plotted plots
+  if (options.showFeatures && options.features?.length) {
+    const plotted = new Set(targetParcels.flatMap(p => p.pointIds));
+    const rings = targetParcels.map(p => featureVertices(p, allPoints).map(v => ({ x: v.easting, y: v.northing }))).filter(r => r.length >= 3);
+    const inPlot = (c: { x: number; y: number }) => rings.some(r => {
+      let inside = false;
+      for (let i = 0, j = r.length - 1; i < r.length; j = i++) {
+        const a = r[i], b = r[j];
+        if ((a.y > c.y) !== (b.y > c.y) && c.x < ((b.x - a.x) * (c.y - a.y)) / (b.y - a.y) + a.x) inside = !inside;
+      }
+      return inside;
+    });
+    doc.setDrawColor(71, 85, 105);
+    doc.setLineWidth(0.2);
+    for (const f of options.features) {
+      if (f.hidden) continue;
+      const verts = featureVertices(f, allPoints);
+      if (!verts.length) continue;
+      const world = verts.map(v => ({ x: v.easting, y: v.northing }));
+      const geom = effectiveGeometry(f, verts.length);
+      const c = geom === 'polygon' ? featureCentroid(world) : world[0];
+      if (options.planType !== 'layout' && !inPlot(c) && !verts.some(v => plotted.has(v.id))) continue;
+      const mapVerts = verts.map(v => ({ x: toMapX(v.easting), y: toMapY(v.northing) }));
+      if (geom === 'point') {
+        doc.circle(mapVerts[0].x, mapVerts[0].y, 0.8, 'S');
+      } else {
+        for (let i = 0; i < (geom === 'polygon' ? mapVerts.length : mapVerts.length - 1); i++) {
+          const a = mapVerts[i], b = mapVerts[(i + 1) % mapVerts.length];
+          doc.line(a.x, a.y, b.x, b.y);
+        }
+        if (geom === 'polygon') {
+          doc.setLineWidth(0.1);
+          clipAndDrawPolygonHatch(doc, mapVerts, 45, 1.2);
+          doc.setLineWidth(0.2);
+        }
+      }
+      doc.setFont('helvetica', 'italic');
+      doc.setFontSize(5);
+      doc.setTextColor(71, 85, 105);
+      doc.text(f.name, toMapX(c.x), toMapY(c.y) + (geom === 'point' ? 2.5 : 0.8), { align: 'center' });
+    }
+  }
+
   // 8. Draw Concrete Beacon Symbols & De-conflicted Labels
   const bRadius = style.beaconSize || 1.4;
   const bLineWidth = style.beaconLineWidth || 0.3;
@@ -1806,7 +1861,7 @@ export function generateTitleDeedPlanPDF(
     doc.text(fct.coordinateSystemText || 'COORDINATE SYSTEM UTM 32N', fctLeftX, fctLeftY + 17.4);
 
     doc.setFont('helvetica', 'bold');
-    doc.text(`SURVEYED BY: ${(project.surveyFirm || 'C. S. AGHA & ASSOCIATES').toUpperCase()}`, fctLeftX, fctLeftY + 21.2);
+    doc.text(`SURVEYED BY: ${(project.surveyFirm || '').toUpperCase()}`, fctLeftX, fctLeftY + 21.2);
 
     doc.setFont('helvetica', 'normal');
     doc.text(`DRAWN BY: ${fct.drawnBy || '___________________'}`, fctLeftX, fctLeftY + 24.6);
@@ -1852,7 +1907,7 @@ export function generateTitleDeedPlanPDF(
     doc.setDrawColor(15, 23, 42);
     doc.rect(fctRightX, mapBoxY + 3, 70, 7);
     doc.setFontSize(7.0);
-    doc.text((fct.layoutName || project.title || 'CKC EXT.   LAYOUT').toUpperCase(), fctRightX + 35, mapBoxY + 7.5, { align: 'center' });
+    doc.text((fct.layoutName || project.title || '').toUpperCase(), fctRightX + 35, mapBoxY + 7.5, { align: 'center' });
 
   } else if (layout.footerStyle === 'surcon_3box' || isShewingProperty) {
     // ----------------------------------------------------
@@ -1899,7 +1954,7 @@ export function generateTitleDeedPlanPDF(
     doc.setFontSize(6.0);
     doc.setTextColor(51, 65, 85);
     const firmAddr = (layout.surveyorFirmAddress || project.surveyFirm || 'OFFICE ADDRESS / CONTACT').toUpperCase();
-    const firmPhone = layout.surveyorPhone || 'TEL: 0800-SURVEYOR';
+    const firmPhone = layout.surveyorPhone || (project.phone ? `TEL: ${project.phone}` : 'TEL: ____________');
     doc.text(firmAddr, outerX + col1W + 4, boxY + 10.5, { maxWidth: col2W - 8 });
     doc.text(firmPhone, outerX + col1W + 4, boxY + 18.0);
 
@@ -2090,6 +2145,7 @@ export function generateCoordinateSchedulePDF(
   currentUser?: { fullName?: string; title?: string; surconNumber?: string; signatureUrl?: string; digitalSealUrl?: string } | null,
   activeOrg?: { name?: string; officialSealUrl?: string } | null
 ): jsPDF {
+  points = beaconsForPlan(points, parcels);
   const doc = new jsPDF({
     orientation: 'portrait',
     unit: 'mm',

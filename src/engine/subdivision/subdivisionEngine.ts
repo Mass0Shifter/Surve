@@ -4,8 +4,8 @@
  * matching a target area using Parallel Line or Pivot Point methods.
  */
 
-import { CoordinatePoint, Parcel, ParcelComputationResult } from '../types';
-import { shoelaceArea, inversePoints } from '../cogo';
+import { CoordinatePoint, Parcel, ParcelComputationResult } from '../types.js';
+import { shoelaceArea, inversePoints } from '../cogo.js';
 
 export type SubdivisionMethod = 'PARALLEL' | 'PIVOT';
 
