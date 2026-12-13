@@ -8,7 +8,7 @@ import { generateDXF } from '../../engine/exporters/dxfExporter';
 import { exportCoordinatesToCSV, downloadFile } from '../../engine/exporters/csvExporter';
 import { MenuBar } from './MenuBar';
 import { TIER_LABEL } from '../../../shared/pricing';
-import { Settings, Save, Globe, User, LogOut, Crown, ChevronDown, Building2, Plus, FolderKanban, Menu, X } from 'lucide-react';
+import { Settings, Save, Globe, User, LogOut, Crown, ChevronDown, Building2, Plus, FolderKanban, Menu, X, Share2 } from 'lucide-react';
 
 interface HeaderProps {
   project: ProjectMetadata;
@@ -64,6 +64,10 @@ interface HeaderProps {
   onToggleLeft: () => void;
   onToggleRight: () => void;
   onToggleMaximize: () => void;
+  /** Opens the Share dialog for the open project. */
+  onOpenShare?: () => void;
+  /** Pending access requests across the user's projects (badge on Share). */
+  pendingRequests?: number;
 }
 
 export const Header: React.FC<HeaderProps> = ({
@@ -116,7 +120,9 @@ export const Header: React.FC<HeaderProps> = ({
   isRightVisible,
   onToggleLeft,
   onToggleRight,
-  onToggleMaximize
+  onToggleMaximize,
+  onOpenShare,
+  pendingRequests = 0
 }) => {
   const [showSettingsModal, setShowSettingsModal] = useState(false);
   const [showUserDropdown, setShowUserDropdown] = useState(false);
@@ -331,6 +337,18 @@ export const Header: React.FC<HeaderProps> = ({
 
       {/* Right Zone: User Account & Profile */}
       <div className="header-right">
+        {onOpenShare && (
+          <button
+            className="header-share-btn"
+            onClick={onOpenShare}
+            title={pendingRequests ? `Share · ${pendingRequests} access request(s) waiting` : 'Share this project'}
+            aria-label={pendingRequests ? `Share, ${pendingRequests} access requests waiting` : 'Share'}
+          >
+            <Share2 size={13} />
+            <span className="header-share-label">Share</span>
+            {pendingRequests > 0 && <span className="header-badge">{pendingRequests > 9 ? '9+' : pendingRequests}</span>}
+          </button>
+        )}
         {/* User Account / Profile Button */}
         {currentUser ? (
           <div style={{ position: 'relative' }}>

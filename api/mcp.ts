@@ -5,6 +5,7 @@ import { appOrigin } from './_lib/server.js';
 import { authConfigured, authenticate } from './_lib/mcp/auth.js';
 import { registerTools } from './_lib/mcp/tools.js';
 import { registerProjectTools } from './_lib/mcp/projectTools.js';
+import { registerShareTools } from './_lib/mcp/shareTools.js';
 
 /**
  * SealedPlan MCP server (Streamable HTTP, stateless, JSON responses).
@@ -21,7 +22,8 @@ Coordinates are grid eastings/northings in metres on the Minna datum (Nigerian b
 Bearings are whole-circle bearings from grid north; give them as decimal degrees or {d, m, s}.
 Start with whoami. Calculation tools are free; CAD and PDF exports need a Pro or Firm plan.
 Never invent surveyor names, SURCON numbers, owners or beacon coordinates: ask the user.
-PDFs made here are unsealed drafts; the surveyor seals plans in the app.`;
+PDFs made here are unsealed drafts; the surveyor seals plans in the app.
+Sharing (share_project, create_share_link, set_link_access, decide_access_request…) changes who can see the user's work: confirm each step with the user.`;
 
 function setCors(res: Res): void {
   res.setHeader('Access-Control-Allow-Origin', '*');
@@ -70,6 +72,7 @@ export default async function handler(req: Req, res: Res): Promise<void> {
   );
   registerTools(server, auth);
   registerProjectTools(server, auth);
+  registerShareTools(server, auth, appOrigin(req));
 
   const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true });
   res.on('close', () => {

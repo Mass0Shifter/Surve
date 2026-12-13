@@ -15,6 +15,8 @@ interface CoordinateTableProps {
   onBatchImport: (points: CoordinatePoint[]) => void;
   /** Used for the CSV export's feature column. */
   features?: SiteFeature[];
+  /** View-only shared project: no add, import, edit or delete. */
+  readOnly?: boolean;
 }
 
 export const CoordinateTable: React.FC<CoordinateTableProps> = ({
@@ -25,7 +27,8 @@ export const CoordinateTable: React.FC<CoordinateTableProps> = ({
   onUpdatePoint,
   onDeletePoint,
   onBatchImport,
-  features = []
+  features = [],
+  readOnly = false
 }) => {
   const [roleFilter, setRoleFilter] = useState<'all' | 'beacons' | 'detail'>('all');
   const [editRole, setEditRole] = useState<PointRole>('beacon');
@@ -236,10 +239,10 @@ export const CoordinateTable: React.FC<CoordinateTableProps> = ({
           <span>Coordinates ({points.length})</span>
         </div>
         <div className="panel-actions">
-          <label className="icon-btn" title="Import Coordinates (.TXT / .CSV)">
+          {!readOnly && <label className="icon-btn" title="Import Coordinates (.TXT / .CSV)">
             <Upload size={14} />
             <input type="file" accept=".txt,.csv,.dat" onChange={handleFileUpload} style={{ display: 'none' }} />
-          </label>
+          </label>}
           <button
             className="icon-btn"
             title="Export CSV"
@@ -253,7 +256,7 @@ export const CoordinateTable: React.FC<CoordinateTableProps> = ({
           >
             <Download size={14} />
           </button>
-          <button
+          {!readOnly && <button
             className={`btn-primary-sm ${showAddForm ? 'active' : ''}`}
             onClick={() => {
               setShowAddForm(!showAddForm);
@@ -263,7 +266,7 @@ export const CoordinateTable: React.FC<CoordinateTableProps> = ({
           >
             <Plus size={14} />
             <span>Add</span>
-          </button>
+          </button>}
         </div>
       </div>
 
@@ -289,7 +292,7 @@ export const CoordinateTable: React.FC<CoordinateTableProps> = ({
       )}
 
       {/* Add New Coordinate Form */}
-      {showAddForm && (
+      {showAddForm && !readOnly && (
         <form className="add-coord-form" onSubmit={handleAddNew}>
           {formError && (
             <div className="form-error-banner">
@@ -415,6 +418,7 @@ export const CoordinateTable: React.FC<CoordinateTableProps> = ({
                     <td className="mono-cell">{pt.elevation !== undefined ? pt.elevation.toFixed(2) : '-'}</td>
                     <td className="mono-cell" title={pt.description || undefined}>{pointRole(pt) === 'detail' ? 'Detail' : pointRole(pt) === 'control' ? 'Ctrl' : 'Bcn'}</td>
                     <td className="action-cell">
+                      {!readOnly && <>
                       <button
                         type="button"
                         className={`action-btn-sm ${pt.hidden ? 'text-muted' : 'text-emerald'}`}
@@ -448,6 +452,7 @@ export const CoordinateTable: React.FC<CoordinateTableProps> = ({
                       >
                         <Trash2 size={12} />
                       </button>
+                      </>}
                     </td>
                   </tr>
                 );
@@ -458,7 +463,7 @@ export const CoordinateTable: React.FC<CoordinateTableProps> = ({
       </div>
 
       {/* Edit Coordinate Modal */}
-      {editingPoint && (
+      {editingPoint && !readOnly && (
         <div className="modal-overlay">
           <div className="modal-content">
             <div className="modal-header">

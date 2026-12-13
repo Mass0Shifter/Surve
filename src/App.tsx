@@ -15,13 +15,14 @@ import { UserProfile } from './engine/auth/authTypes';
 import { Organization } from './engine/organization/orgTypes';
 import { NSurveyBundle, downloadNSurvBundle, parseNSurvBundle } from './engine/storage/nsurvBundle';
 import { saveActiveSessionState, loadActiveSessionState, updateProjectInLibrary, getProjectFromLibrary } from './engine/storage/projectDatabase';
-import { syncProjectLibrary } from './engine/storage/cloudSync';
+import { syncProjectLibrary, getProjectAccessRole, isReadOnlyRole, resolveCloudConflict, CloudConflict, CloudProjectRole } from './engine/storage/cloudSync';
+import { listAccessRequests, myAccessRequests, lastEditor, touchProjectOpen, takePendingRequest, requestAccess, ROLE_LABEL } from './engine/sharing/sharingApi';
 import { getCurrentUser, logout, updateUserProfile, initAuth, onPasswordRecovery } from './engine/auth/authEngine';
 import { getOrganizationsForUser, getActiveOrganization, refreshOrganizations } from './engine/organization/orgEngine';
 import { confirmCheckout, loadOfflineLicense } from './engine/subscription/subscriptionEngine';
 import { ErrorBoundary } from './components/common/ErrorBoundary';
 import { DesktopTitleBar } from './components/desktop/DesktopTitleBar';
-import { ChevronRight, ChevronLeft, Layers, MapPin, Map as MapIcon, LayoutGrid, Shapes, X as XIcon, Compass, Route, Gauge, Crosshair, Globe2, Sigma, FolderOpen, FileText, Mountain, Spline, Scissors, Upload, Building2 } from 'lucide-react';
+import { ChevronRight, ChevronLeft, Layers, MapPin, Map as MapIcon, LayoutGrid, Shapes, X as XIcon, Compass, Route, Gauge, Crosshair, Globe2, Sigma, FolderOpen, FileText, Mountain, Spline, Scissors, Upload, Building2, Share2, Eye as EyeIcon, AlertTriangle } from 'lucide-react';
 import { useMediaQuery, PHONE_QUERY } from './lib/useMediaQuery';
 import { lazyWhenOpen } from './lib/lazyModal';
 import type { PaymentNotice } from './components/subscription/SubscriptionStudioModal';
@@ -50,6 +51,8 @@ const UserProfileModal = lazyWhenOpen(() => import('./components/auth/UserProfil
 const OrganizationStudioModal = lazyWhenOpen(() => import('./components/organization/OrganizationStudioModal').then(m => ({ default: m.OrganizationStudioModal })));
 const ProjectLibraryModal = lazyWhenOpen(() => import('./components/library/ProjectLibraryModal').then(m => ({ default: m.ProjectLibraryModal })));
 const SubscriptionStudioModal = lazyWhenOpen(() => import('./components/subscription/SubscriptionStudioModal').then(m => ({ default: m.SubscriptionStudioModal })));
+const ShareDialog = lazyWhenOpen(() => import('./components/sharing/ShareDialog').then(m => ({ default: m.ShareDialog })));
+const RequestAccessDialog = lazyWhenOpen(() => import('./components/sharing/RequestAccessDialog').then(m => ({ default: m.RequestAccessDialog })));
 const UpgradePromptModal = lazyWhenOpen(() => import('./components/subscription/UpgradePromptModal').then(m => ({ default: m.UpgradePromptModal })));
 
 const STORAGE_KEY = 'nsurvey_project_state_v1';
@@ -195,6 +198,15 @@ const WorkspaceApp: React.FC = () => {
   const [authInitialTab, setAuthInitialTab] = useState<'login' | 'register' | 'forgot' | 'recovery'>('login');
   const [paymentNotice, setPaymentNotice] = useState<PaymentNotice | null>(null);
   const [isOnline, setIsOnline] = useState<boolean>(() => navigator.onLine);
+
+  // Sharing: Share dialog, the open project's role, access requests, sync conflicts.
+  const [share, setShare] = useState<{ projectId: string | null; title: string; tab: 'people' | 'links' | 'requests' | 'activity' } | null>(null);
+  const [accessRole, setAccessRole] = useState<CloudProjectRole | null>(null);
+  const [pendingRequests, setPendingRequests] = useState(0);
+  const [conflict, setConflict] = useState<(CloudConflict & { editor?: string }) | null>(null);
+  const [appNotice, setAppNotice] = useState<string | null>(null);
+  const [accessAsk, setAccessAsk] = useState<{ target: string; knownTitle?: string; role: 'VIEWER' | 'EDITOR' } | null>(null);
+  const readOnly = isReadOnlyRole(accessRole);
 
   // Boot: restore the Supabase session, verify any stored offline licence,
   // and finish a Paystack checkout if we are returning from one.
@@ -427,6 +439,126 @@ const WorkspaceApp: React.FC = () => {
     };
   }, [currentUser?.id]);
 
+  // ── Sharing ────────────────────────────────────────────────────────────────
+  // The open project's role (viewers get a read-only workspace).
+  useEffect(() => {
+    const refresh = () => setAccessRole(currentUser ? getProjectAccessRole(currentLoadedProjectId) : null);
+    refresh();
+    window.addEventListener('nsurvey_cloud_roles', refresh);
+    return () => window.removeEventListener('nsurvey_cloud_roles', refresh);
+  }, [currentLoadedProjectId, currentUser?.id]);
+
+  // Tell the owner when a collaborator opens the project (throttled on the server).
+  useEffect(() => {
+    if (currentLoadedProjectId && (accessRole === 'EDITOR' || accessRole === 'VIEWER')) void touchProjectOpen(currentLoadedProjectId);
+  }, [currentLoadedProjectId, accessRole]);
+
+  // In-app notifications: pending requests (badge) and answers to my own requests.
+  const refreshSharingInbox = useCallback(async () => {
+    const user = getCurrentUser();
+    if (!user) { setPendingRequests(0); return; }
+    try { setPendingRequests((await listAccessRequests(null)).length); } catch { setPendingRequests(0); }
+    try {
+      const seenKey = `nsurvey_seen_access_decisions_${user.id}`;
+      const seen = Number(localStorage.getItem(seenKey) || 0);
+      const decided = (await myAccessRequests()).filter(r => r.decided_at && Date.parse(r.decided_at) > seen && (r.status === 'APPROVED' || r.status === 'DENIED'));
+      if (decided.length) {
+        const r = decided[0];
+        setAppNotice(r.status === 'APPROVED'
+          ? `Your request was approved: “${r.project_title}” is now in your Project Library under Shared with me (${ROLE_LABEL[r.requested_role]}).`
+          : 'The owner declined one of your access requests.');
+        localStorage.setItem(seenKey, String(Math.max(...decided.map(d => Date.parse(d.decided_at!)))));
+      }
+    } catch { /* sharing not set up on this server yet */ }
+  }, []);
+  useEffect(() => {
+    if (!currentUser) { setPendingRequests(0); return; }
+    void refreshSharingInbox();
+    const onSync = (e: Event) => { if ((e as CustomEvent).detail?.state === 'done') void refreshSharingInbox(); };
+    window.addEventListener('nsurvey_cloud_sync', onSync);
+    return () => window.removeEventListener('nsurvey_cloud_sync', onSync);
+  }, [currentUser?.id, refreshSharingInbox]);
+
+  // Someone else saved this project first: ask "Reload / Keep mine as a copy".
+  useEffect(() => {
+    const onConflict = async (e: Event) => {
+      const c = (e as CustomEvent<CloudConflict>).detail;
+      const who = await lastEditor(c.projectId);
+      setConflict({ ...c, editor: who ? (who.full_name || who.email) : undefined });
+    };
+    const onResolved = (e: Event) => setConflict(cur => (cur && cur.projectId === (e as CustomEvent).detail?.projectId ? null : cur));
+    const onRemoved = (e: Event) => {
+      const d = (e as CustomEvent<{ projects: { id: string; title: string }[]; keptCopies: string[] }>).detail;
+      const openId = loadedProjectIdRef.current;
+      const names = d.projects.map(p => `“${p.title}”`).join(', ');
+      if (d.projects.some(p => p.id === openId)) setCurrentLoadedProjectId(null);
+      setAppNotice(`Your access to ${names} was removed by the owner, so ${d.projects.length === 1 ? 'it was' : 'they were'} removed from this device.${d.keptCopies.length ? ` Your unsynced changes were kept as ${d.keptCopies.map(t => `“${t}”`).join(', ')}.` : ''}`);
+    };
+    window.addEventListener('nsurvey_cloud_conflict', onConflict);
+    window.addEventListener('nsurvey_cloud_conflict_resolved', onResolved);
+    window.addEventListener('nsurvey_cloud_access_removed', onRemoved);
+    return () => {
+      window.removeEventListener('nsurvey_cloud_conflict', onConflict);
+      window.removeEventListener('nsurvey_cloud_conflict_resolved', onResolved);
+      window.removeEventListener('nsurvey_cloud_access_removed', onRemoved);
+    };
+  }, []);
+
+  const handleResolveConflict = async (choice: 'reload' | 'keep_copy') => {
+    if (!conflict) return;
+    const id = conflict.projectId;
+    setConflict(null);
+    const { cloud, copy } = await resolveCloudConflict(id, choice);
+    if (loadedProjectIdRef.current === id) {
+      if (choice === 'keep_copy' && copy) handleLoadBundleRef.current(copy.bundle, copy.id);
+      else if (cloud) handleLoadBundleRef.current(cloud.bundle, cloud.id);
+    }
+    setAppNotice(choice === 'keep_copy' && copy ? `Your version was saved as “${copy.title}”. The shared project now has ${conflict.editor || 'the other'}'s changes.` : 'Reloaded the latest saved version.');
+  };
+
+  // Deep links: /app/?project=<id> opens a cloud project (or asks for access), ?signin=1 opens sign-in,
+  // and a request started before signing in is sent once the user is back.
+  const deepLinkHandled = useRef(false);
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('signin') === '1' && !currentUser) { setAuthInitialTab('login'); setIsAuthOpen(true); }
+    let sentFor: string | null = null;
+    if (currentUser) {
+      const pending = takePendingRequest();
+      if (pending) {
+        sentFor = pending.target;
+        requestAccess(pending.target, pending.role, pending.message)
+          .then(() => setAppNotice('Access request sent. The owner will see it in their Share dialog.'))
+          .catch((err: Error) => setAppNotice(err.message));
+      }
+    }
+    const pid = params.get('project');
+    if (!pid || deepLinkHandled.current) return;
+    if (!currentUser) { setAccessAsk({ target: pid, role: 'VIEWER' }); return; }
+    deepLinkHandled.current = true;
+    setAccessAsk(null);
+    void (async () => {
+      let found = await getProjectFromLibrary(pid);
+      if (!found) { await syncProjectLibrary({ force: true }); found = await getProjectFromLibrary(pid); }
+      const url = new URL(window.location.href);
+      url.searchParams.delete('project');
+      url.searchParams.delete('signin');
+      window.history.replaceState(null, '', url.pathname + url.search + url.hash);
+      if (found) handleLoadBundleRef.current(found.bundle, found.id);
+      else if (sentFor !== pid) setAccessAsk({ target: pid, role: 'VIEWER' });
+    })();
+  }, [currentUser?.id]);
+
+  const openShare = (projectId?: string | null, title?: string, tab: 'people' | 'links' | 'requests' | 'activity' = 'people') => {
+    const id = projectId === undefined ? currentLoadedProjectId : projectId;
+    setShare({ projectId: id && id !== 'proj_sample_001' ? id : null, title: title || project.title || 'Untitled project', tab });
+  };
+
+  // Viewers can't draw or add beacons.
+  useEffect(() => {
+    if (readOnly && (activeTool === 'add_beacon' || activeTool === 'draw_parcel' || activeTool === 'draw_feature')) setActiveTool('select');
+  }, [readOnly, activeTool]);
+
   // If the open project was changed elsewhere (another device, a firm member or an AI agent), reload it.
   const loadedProjectIdRef = useRef<string | null>(null);
   loadedProjectIdRef.current = currentLoadedProjectId;
@@ -447,7 +579,7 @@ const WorkspaceApp: React.FC = () => {
     if (autoSaveEnabled) {
       const timer = setTimeout(async () => {
         await saveActiveSessionState({ project, points, parcels, features, tdpConfig, currentLoadedProjectId });
-        if (currentLoadedProjectId) {
+        if (currentLoadedProjectId && !readOnly) {
           await updateProjectInLibrary(currentLoadedProjectId, {
             project,
             points,
@@ -466,7 +598,7 @@ const WorkspaceApp: React.FC = () => {
       localStorage.setItem(AUTOSAVE_KEY, 'false');
       setLastSavedTime(null);
     }
-  }, [project, points, parcels, features, tdpConfig, layers, currentLoadedProjectId, autoSaveEnabled]);
+  }, [project, points, parcels, features, tdpConfig, layers, currentLoadedProjectId, autoSaveEnabled, readOnly]);
 
   const handleToggleAutoSave = () => {
     setAutoSaveEnabled(prev => !prev);
@@ -596,6 +728,7 @@ const WorkspaceApp: React.FC = () => {
 
   // Coordinate Handlers
   const handleAddPoint = (newPt: CoordinatePoint): boolean => {
+    if (readOnly) { setAppNotice('This project is view only. Use “Request edit access” to make changes.'); return false; }
     const isDup = points.some(p => p.id.toLowerCase() === newPt.id.trim().toLowerCase());
     if (isDup) {
       alert(`Error: Beacon ID "${newPt.id}" already exists. Duplicate IDs are not allowed.`);
@@ -608,6 +741,7 @@ const WorkspaceApp: React.FC = () => {
   };
 
   const handleUpdatePoint = (oldId: string, updatedPt: CoordinatePoint): boolean => {
+    if (readOnly) { setAppNotice('This project is view only. Use “Request edit access” to make changes.'); return false; }
     if (oldId.toLowerCase() !== updatedPt.id.trim().toLowerCase()) {
       const isDup = points.some(
         p => p.id.toLowerCase() !== oldId.toLowerCase() && p.id.toLowerCase() === updatedPt.id.trim().toLowerCase()
@@ -657,6 +791,7 @@ const WorkspaceApp: React.FC = () => {
   };
 
   const handleDeletePoint = (id: string) => {
+    if (readOnly) { setAppNotice('This project is view only. Use “Request edit access” to make changes.'); return; }
     const affectedParcels = parcels.filter(p => p.pointIds.includes(id));
     if (affectedParcels.length > 0) {
       const parcelNames = affectedParcels.map(p => `"${p.plotNumber}"`).join(', ');
@@ -685,6 +820,7 @@ const WorkspaceApp: React.FC = () => {
   };
 
   const handleBatchImport = (importedPoints: CoordinatePoint[]) => {
+    if (readOnly) { setAppNotice('This project is view only. Use “Request edit access” to make changes.'); return; }
     recordSnapshot(`Import ${importedPoints.length} Coordinates`);
     const existingMap = new Map<string, CoordinatePoint>(points.map(p => [p.id.toLowerCase(), p]));
     const newPointsList = [...points];
@@ -721,6 +857,7 @@ const WorkspaceApp: React.FC = () => {
   };
 
   const handleAddParcel = (newParcel: Parcel): boolean => {
+    if (readOnly) { setAppNotice('This project is view only. Use “Request edit access” to make changes.'); return false; }
     const isDup = parcels.some(p => p.plotNumber.toLowerCase() === newParcel.plotNumber.trim().toLowerCase());
     if (isDup) {
       alert(`Error: A parcel with Plot Number "${newParcel.plotNumber}" already exists.`);
@@ -733,6 +870,7 @@ const WorkspaceApp: React.FC = () => {
   };
 
   const handleUpdateParcel = (updatedParcel: Parcel): boolean => {
+    if (readOnly) { setAppNotice('This project is view only. Use “Request edit access” to make changes.'); return false; }
     const isDup = parcels.some(
       p => p.id !== updatedParcel.id && p.plotNumber.toLowerCase() === updatedParcel.plotNumber.trim().toLowerCase()
     );
@@ -747,6 +885,7 @@ const WorkspaceApp: React.FC = () => {
   };
 
   const handleBatchImportParcels = (importedParcels: Parcel[], importedPoints?: CoordinatePoint[], mode: 'update' | 'append' = 'update') => {
+    if (readOnly) { setAppNotice('This project is view only. Use “Request edit access” to make changes.'); return; }
     recordSnapshot(`Batch Import ${importedParcels.length} Parcels`);
 
     // 1. If coordinates were provided, insert any new points
@@ -793,6 +932,7 @@ const WorkspaceApp: React.FC = () => {
   };
 
   const handleDeleteParcel = (id: string) => {
+    if (readOnly) { setAppNotice('This project is view only. Use “Request edit access” to make changes.'); return; }
     recordSnapshot(`Delete Parcel`);
     setParcels(prev => prev.filter(p => p.id !== id));
     if (selectedParcelId === id) setSelectedParcelId(parcels[0]?.id || null);
@@ -927,11 +1067,13 @@ const WorkspaceApp: React.FC = () => {
 
   // ─── Site feature handlers ────────────────────────────────────────────────
   const handleUpdateFeature = (f: SiteFeature) => {
+    if (readOnly) { setAppNotice('This project is view only. Use “Request edit access” to make changes.'); return; }
     recordSnapshot(`Edit Feature ${f.name}`);
     setFeatures(prev => prev.map(x => (x.id === f.id ? f : x)));
   };
 
   const handleDeleteFeature = (id: string, alsoDeletePoints: boolean) => {
+    if (readOnly) { setAppNotice('This project is view only. Use “Request edit access” to make changes.'); return; }
     const f = features.find(x => x.id === id);
     if (!f) return;
     recordSnapshot(`Delete Feature ${f.name}`);
@@ -944,6 +1086,7 @@ const WorkspaceApp: React.FC = () => {
   };
 
   const handleGroupByCode = (code: string, kind: FeatureKind) => {
+    if (readOnly) { setAppNotice('This project is view only. Use “Request edit access” to make changes.'); return; }
     const r = groupPointsIntoFeatures(points, { code, kind, existingFeatures: features });
     if (!r.created.length) {
       alert(`No points with code "${code}" and a description were found.`);
@@ -958,6 +1101,7 @@ const WorkspaceApp: React.FC = () => {
   };
 
   const handleConvertParcel = (parcelId: string, kind: FeatureKind) => {
+    if (readOnly) { setAppNotice('This project is view only. Use “Request edit access” to make changes.'); return; }
     try {
       const r = convertParcelToFeature(parcelId, parcels, points, kind, features);
       recordSnapshot(`Convert plot to ${featureKindInfo(kind).label}`);
@@ -972,6 +1116,7 @@ const WorkspaceApp: React.FC = () => {
   };
 
   const handleOrderFeatureVertices = (id: string) => {
+    if (readOnly) { setAppNotice('This project is view only. Use “Request edit access” to make changes.'); return; }
     const f = features.find(x => x.id === id);
     if (!f) return;
     recordSnapshot(`Order vertices of ${f.name}`);
@@ -1099,6 +1244,7 @@ const WorkspaceApp: React.FC = () => {
       onStartDraw={handleStartDrawFeature}
       onCreateFromIds={createFeature}
       selectedPointId={selectedPointId}
+      readOnly={readOnly}
     />
   );
   const coordinateTableEl = (
@@ -1111,6 +1257,7 @@ const WorkspaceApp: React.FC = () => {
       onDeletePoint={handleDeletePoint}
       onBatchImport={handleBatchImport}
       features={features}
+      readOnly={readOnly}
     />
   );
   const parcelInspectorEl = (
@@ -1155,6 +1302,7 @@ const WorkspaceApp: React.FC = () => {
     { label: 'Subdivision', icon: <Scissors size={22} />, run: () => checkFeatureOrRun('SUBDIVISION_STUDIO', () => setIsSubdivisionOpen(true)) },
     { label: 'Import CSV', icon: <Upload size={22} />, run: () => setIsCsvImporterOpen(true) },
     { label: 'Project Library', icon: <FolderOpen size={22} />, run: () => setIsLibraryOpen(true) },
+    { label: pendingRequests ? `Share (${pendingRequests})` : 'Share', icon: <Share2 size={22} />, run: () => openShare(undefined, undefined, pendingRequests ? 'requests' : 'people') },
     { label: 'Title Deed Plan', icon: <FileText size={22} />, run: () => checkFeatureOrRun('TDP_PRINT_STUDIO', () => setActiveView('tdp_studio')) }
   ];
 
@@ -1252,7 +1400,33 @@ const WorkspaceApp: React.FC = () => {
           onToggleLeft={() => setIsLeftVisible(v => !v)}
           onToggleRight={() => setIsRightVisible(v => !v)}
           onToggleMaximize={handleToggleMaximizeCanvas}
+          onOpenShare={() => openShare(undefined, undefined, pendingRequests ? 'requests' : 'people')}
+          pendingRequests={pendingRequests}
         />
+
+      {readOnly && (
+        <div className="readonly-banner" role="status">
+          <EyeIcon size={14} />
+          <span>View only · {ROLE_LABEL[accessRole!]}. Changes you make here are not saved.</span>
+          <button className="btn-secondary-sm" onClick={() => currentLoadedProjectId && setAccessAsk({ target: currentLoadedProjectId, knownTitle: project.title, role: 'EDITOR' })}>Request edit access</button>
+        </div>
+      )}
+      {conflict && (
+        <div className="conflict-banner" role="alert">
+          <AlertTriangle size={14} />
+          <span className="grow">
+            {conflict.projectId === currentLoadedProjectId ? 'This project' : `“${conflict.title}”`} was updated by {conflict.editor || 'someone else'} at {new Date(conflict.cloudAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}. Your latest changes have not been saved to the cloud.
+          </span>
+          <button className="btn-primary-sm" onClick={() => void handleResolveConflict('reload')}>Reload</button>
+          <button className="btn-secondary-sm" onClick={() => void handleResolveConflict('keep_copy')}>Keep mine as a copy</button>
+        </div>
+      )}
+      {appNotice && (
+        <div className="app-notice" role="status">
+          <span>{appNotice}</span>
+          <button className="icon-btn" aria-label="Dismiss" onClick={() => setAppNotice(null)}><XIcon size={14} /></button>
+        </div>
+      )}
 
       {isPhone && activeView !== 'workspace' && !studioNoticeDismissed && (
         <div className="phone-studio-notice" role="status">
@@ -1782,6 +1956,7 @@ const WorkspaceApp: React.FC = () => {
         activeOrg={activeOrg}
         onLoadProject={handleLoadBundle}
         onNewProject={handleNewProject}
+        onShareProject={(id, title) => { setIsLibraryOpen(false); openShare(id, title); }}
       />
 
       {/* Subscription & Payment Gateway Studio Modal */}
@@ -1794,6 +1969,27 @@ const WorkspaceApp: React.FC = () => {
         onSubscriptionUpdated={(updated) => {
           setCurrentUser({ ...updated });
         }}
+      />
+
+      {/* Sharing */}
+      <ShareDialog
+        isOpen={!!share}
+        onClose={() => { setShare(null); void refreshSharingInbox(); }}
+        projectId={share?.projectId ?? null}
+        projectTitle={share?.title ?? ''}
+        initialTab={share?.tab}
+        signedIn={!!currentUser}
+        onRequireSignIn={() => { setShare(null); setAuthInitialTab('login'); setIsAuthOpen(true); }}
+        onRequestsChanged={() => void refreshSharingInbox()}
+      />
+      <RequestAccessDialog
+        isOpen={!!accessAsk}
+        onClose={() => setAccessAsk(null)}
+        target={accessAsk?.target ?? null}
+        knownTitle={accessAsk?.knownTitle}
+        defaultRole={accessAsk?.role}
+        signedIn={!!currentUser}
+        onRequireSignIn={() => { setAccessAsk(null); setAuthInitialTab('login'); setIsAuthOpen(true); }}
       />
 
       {!isOnline && <div className="offline-pill" role="status">Offline — your work is saved on this device</div>}

@@ -34,7 +34,7 @@ Users see and revoke connected apps in **Profile → Connected AI apps** (`Conne
 4. Vercel needs only the env vars it already has: `SUPABASE_URL` (or `VITE_SUPABASE_URL`), `VITE_SUPABASE_ANON_KEY`
    (or `SUPABASE_ANON_KEY`) and `APP_URL`.
 
-## Tools (35)
+## Tools (44)
 
 | Group | Tools | Plan |
 | --- | --- | --- |
@@ -46,6 +46,15 @@ Users see and revoke connected apps in **Profile → Connected AI apps** (`Conne
 | Exports | `export_cad` (DXF, AutoCAD script, TDP script), `generate_plan_pdf` (Title Deed Plan, coordinate schedule) | Pro / Firm |
 | Cloud projects | `list_projects`, `get_project`, `create_project`, `update_project_details`, `upsert_points`, `upsert_parcels`, `delete_points`, `delete_parcels`, `delete_project` | all |
 | Site features | `upsert_features`, `delete_features`, `group_points_into_features` (dry run by default) | all |
+| Sharing (migration 0003) | `share_project`, `list_collaborators`, `remove_collaborator`, `set_link_access`, `create_share_link`, `list_share_links`, `revoke_share_link`, `list_access_requests`, `decide_access_request` | all |
+
+**Sharing.** Projects can be shared with people by email as Viewer or Editor (an invite to an email with no account
+waits until they sign up), and through read-only view links at `/view/<token>`. A project's general access
+(`restricted`, `view`, `view_request_edit`) caps every link: a link never gives more. Links are live or snapshot, can
+expire, can hide real coordinates (positions shifted to a local origin; shapes and areas stay true) and never offer a
+CSV download. People who open a restricted link or project can request access; the project title stays hidden
+until the owner approves. All sharing tools call the same security-definer RPCs as the app, as the caller.
+Seals: whoever generates a TDP seals it with their own seal; collaborators use their own plan for gated tools.
 
 **Site features (bundle 1.1.0).** Buildings, structures, walls, fences, rocks, trees, wells, poles, roads, drains and
 water are `features` in the bundle, not plots. Each feature lists its vertices as point ids, like a plot. Their
@@ -72,8 +81,11 @@ keeps summary columns in step with the bundle, bumps `version`, and stops owner 
 
 The app (`src/engine/storage/cloudSync.ts`) keeps IndexedDB as the working copy and mirrors it when signed in:
 push after each local save (debounced), pull on sign-in, on window focus (≤ once a minute), when back online and
-when the Project Library opens. If a project changed in both places, the cloud copy wins and the device copy is
-kept as "(copy from this device)". If the open project changes in the cloud, the workspace reloads it.
+when the Project Library opens. Pushes are version-checked (`update … where version = expected`): if someone else
+saved first, or the project changed in both places, nothing is overwritten and the app asks "Updated by X at T.
+Reload / Keep mine as a copy". If the open project changes in the cloud, the workspace reloads it. With sharing
+(0003), viewers never push, and a project whose access was removed is dropped from the device (unsynced edits are
+kept as the user's own copy) with a notice.
 
 ## Testing locally
 

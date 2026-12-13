@@ -148,6 +148,12 @@ export async function refreshCurrentUser(): Promise<UserProfile | null> {
   } catch {
     /* non-fatal */
   }
+  try {
+    // Migration 0003: project invites sent to this email before the account existed.
+    await supabase.rpc('claim_project_invites');
+  } catch {
+    /* non-fatal (older server without sharing) */
+  }
   const profile = await fetchProfile(sessionUser.id);
   setCurrent(profile);
   return profile;

@@ -34,9 +34,12 @@ self.addEventListener('activate', (event) => {
   );
 });
 
-// The workspace is a single-page app under /app/; everything else is a static page.
+// The workspace is a single-page app under /app/, the shared-link viewer one under /view/;
+// everything else is a static page.
 function shellFor(pathname) {
-  return pathname === '/app' || pathname.startsWith('/app/') ? '/app/' : pathname;
+  if (pathname === '/app' || pathname.startsWith('/app/')) return '/app/';
+  if (pathname.startsWith('/view/')) return '/view/'; // shared-link viewer: one shell for every token
+  return pathname;
 }
 
 self.addEventListener('fetch', (event) => {

@@ -44,8 +44,9 @@ export function sitePlugin(siteUrl: string, root: string): Plugin {
       order: 'pre',
       handler(html, ctx) {
         if (!posts.length) load();
-        const isLanding = ctx.filename.endsWith('/index.html') && !ctx.filename.includes('/app/');
-        const isApp = ctx.filename.includes('/app/');
+        // The workspace (/app/) and the shared-link viewer (/view/) are React pages, not site pages.
+        const isApp = ctx.filename.includes('/app/') || ctx.filename.includes('/view/');
+        const isLanding = ctx.filename.endsWith('/index.html') && !isApp;
         if (isApp) return html.split('__SITE_URL__').join(site);
         const photo = (key: keyof typeof PHOTOS, ratio: [number, number], sizes: string, cls = '', eager = false) => {
           const p: Photo = PHOTOS[key];
@@ -112,6 +113,7 @@ User-agent: *
 Allow: /
 Disallow: /api/
 Disallow: /app/
+Disallow: /view/
 
 # AI search and answer engines, listed so the intent is explicit.
 User-agent: GPTBot
@@ -128,6 +130,7 @@ User-agent: Bingbot
 Allow: /
 Disallow: /api/
 Disallow: /app/
+Disallow: /view/
 
 Sitemap: ${site}/sitemap.xml
 `;

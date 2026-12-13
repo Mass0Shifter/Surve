@@ -4,8 +4,8 @@ import { resolve } from 'node:path';
 import { serviceWorkerPlugin } from './build/swPlugin';
 import { sitePlugin } from './build/sitePlugin';
 
-// Two pages: the public landing page at / (static HTML, indexed by search engines)
-// and the SealedPlan workspace (React app) at /app/.
+// Pages: the public landing page at / (static HTML, indexed by search engines),
+// the SealedPlan workspace (React app) at /app/, and the light shared-link viewer at /view/<token>.
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), 'VITE_');
   const siteUrl = env.VITE_SITE_URL || 'https://surve-eta.vercel.app';
@@ -17,6 +17,7 @@ export default defineConfig(({ mode }) => {
         input: {
           main: resolve(__dirname, 'index.html'),
           app: resolve(__dirname, 'app/index.html'),
+          view: resolve(__dirname, 'view/index.html'),
           notFound: resolve(__dirname, '404.html')
         }
       }
