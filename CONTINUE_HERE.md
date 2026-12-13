@@ -105,6 +105,13 @@ At the end of session 1 it returned `supabase:false, paystack:false, license:tru
 - Not done (needs the user): Google Search Console and Bing Webmaster Tools verification + sitemap submission; GA4 or another third-party analytics (needs an ID and a CSP change).
 - App bugs seen while taking screenshots: the Traverse studio's angle inputs are too narrow to show 3 digits, and its "Load Benchmark Loop" sample gives an angular misclosure of −360020″ and 1:59 (sample data or angle-sum bug). The TDP sample header says "FCT Abuja" and "Oyo State" together.
 
+## 3f. Session 6 (13 Dec 2026): site features, sharing, Compare Studio
+
+- Part 3 site features: PR #4 (branch `claude/project-thread-5sx7fq`). After merge, and only with the person's OK, run group-by on the two Nnewi cloud projects.
+- Part 1 sharing: branch `claude/project-thread-5sx7fq-sharing` (stacked on PR #4). Migration `0003_sharing.sql` is **not applied**; apply via the Supabase dashboard (Claude in Chrome) only after the person approves, then run the security advisor. Test locally with PGlite: apply 0001–0003, then `supabase/tests/sharing.sql`.
+- Open questions for the person: sharing on all plans or Pro/Firm; view links show coordinates by default; email provider for request notifications (in-app only for now); collaborator limits per plan.
+- Part 2 Compare Studio: next (engine `src/engine/compare/projectCompare.ts`, fixtures already in `src/engine/compare/__fixtures__`). The /view/ page already lazy-loads `src/viewer/CompareSharedView.tsx` for compare links.
+
 ## 5. Known gaps / future work
 
 - Cloud projects (migration 0002 + `cloudSync.ts`) are built but need the migration applied. Sync is last-writer-per-project with conflict copies, not real-time; seals/signatures still live in profile data URLs.

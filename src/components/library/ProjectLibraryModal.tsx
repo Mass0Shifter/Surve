@@ -9,7 +9,7 @@ import {
   exportProjectLibraryPack,
   transferProjectScope
 } from '../../engine/storage/projectDatabase';
-import { syncProjectLibrary } from '../../engine/storage/cloudSync';
+import { syncProjectLibrary, getProjectAccessRoles, CloudProjectRole } from '../../engine/storage/cloudSync';
 import {
   NSurveyBundle,
   parseNSurvBundle,
@@ -38,7 +38,8 @@ import {
   Compass,
   CheckCircle2,
   AlertCircle,
-  Archive
+  Archive,
+  Share2
 } from 'lucide-react';
 import { ErrorBoundary } from '../common/ErrorBoundary';
 
@@ -56,7 +57,13 @@ interface ProjectLibraryModalProps {
   activeOrg: Organization | null;
   onLoadProject: (bundle: NSurveyBundle, projectId?: string) => void;
   onNewProject: () => void;
+  /** Opens the Share dialog for a library project. */
+  onShareProject?: (projectId: string, title: string) => void;
 }
+
+/** Someone else's project shared with me directly (not through my firm). */
+const isSharedWithMe = (p: StoredProject, uid: string | undefined, roles: Record<string, CloudProjectRole>) =>
+  !!uid && p.ownerUserId !== uid && (roles[p.id] === 'EDITOR' || roles[p.id] === 'VIEWER');
 
 export const ProjectLibraryModal: React.FC<ProjectLibraryModalProps> = ({
   isOpen,
@@ -71,10 +78,12 @@ export const ProjectLibraryModal: React.FC<ProjectLibraryModalProps> = ({
   currentUser,
   activeOrg,
   onLoadProject,
-  onNewProject
+  onNewProject,
+  onShareProject
 }) => {
   const [allProjects, setAllProjects] = useState<StoredProject[]>([]);
-  const [scopeTab, setScopeTab] = useState<'all' | 'personal' | 'organization'>('all');
+  const [scopeTab, setScopeTab] = useState<'all' | 'personal' | 'organization' | 'shared'>('all');
+  const [roles, setRoles] = useState<Record<string, CloudProjectRole>>(() => getProjectAccessRoles());
   const [searchQuery, setSearchQuery] = useState('');
   const [loading, setLoading] = useState(false);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
@@ -109,8 +118,13 @@ export const ProjectLibraryModal: React.FC<ProjectLibraryModalProps> = ({
         refreshList();
       }
     };
+    const handleRoles = () => setRoles(getProjectAccessRoles());
     window.addEventListener('nsurvey_library_changed', handleLibraryChanged);
-    return () => window.removeEventListener('nsurvey_library_changed', handleLibraryChanged);
+    window.addEventListener('nsurvey_cloud_roles', handleRoles);
+    return () => {
+      window.removeEventListener('nsurvey_library_changed', handleLibraryChanged);
+      window.removeEventListener('nsurvey_cloud_roles', handleRoles);
+    };
   }, [isOpen]);
 
   const allCount = allProjects.length;
@@ -118,6 +132,7 @@ export const ProjectLibraryModal: React.FC<ProjectLibraryModalProps> = ({
     p => !p.organizationId && (!currentUser?.id || p.ownerUserId === currentUser.id || p.ownerUserId === 'guest' || !p.ownerUserId)
   ).length;
   const orgCount = activeOrg ? allProjects.filter(p => p.organizationId === activeOrg.id).length : 0;
+  const sharedCount = allProjects.filter(p => isSharedWithMe(p, currentUser?.id, roles)).length;
 
   const projects = useMemo(() => {
     let list = allProjects;
@@ -127,6 +142,8 @@ export const ProjectLibraryModal: React.FC<ProjectLibraryModalProps> = ({
       );
     } else if (scopeTab === 'organization' && activeOrg) {
       list = list.filter(p => p.organizationId === activeOrg.id);
+    } else if (scopeTab === 'shared') {
+      list = list.filter(p => isSharedWithMe(p, currentUser?.id, roles));
     }
 
     if (searchQuery.trim()) {
@@ -141,7 +158,7 @@ export const ProjectLibraryModal: React.FC<ProjectLibraryModalProps> = ({
     }
 
     return list;
-  }, [allProjects, scopeTab, searchQuery, currentUser, activeOrg]);
+  }, [allProjects, scopeTab, searchQuery, currentUser, activeOrg, roles]);
 
   if (!isOpen) return null;
 
@@ -249,7 +266,7 @@ export const ProjectLibraryModal: React.FC<ProjectLibraryModalProps> = ({
   const handleExportLibraryPack = async () => {
     try {
       await exportProjectLibraryPack({
-        scopeTab,
+        scopeTab: scopeTab === 'shared' ? 'all' : scopeTab,
         userId: currentUser?.id,
         organizationId: activeOrg?.id,
         organizationName: activeOrg?.name
@@ -448,6 +465,15 @@ export const ProjectLibraryModal: React.FC<ProjectLibraryModalProps> = ({
                 {activeOrg.name} (Team) ({orgCount})
               </button>
             )}
+            {(sharedCount > 0 || scopeTab === 'shared') && (
+              <button
+                className={`auth-tab-btn ${scopeTab === 'shared' ? 'active' : ''}`}
+                onClick={() => setScopeTab('shared')}
+              >
+                <Share2 size={13} style={{ display: 'inline', marginRight: '6px' }} />
+                Shared with me ({sharedCount})
+              </button>
+            )}
           </div>
 
           {/* Notifications */}
@@ -493,6 +519,8 @@ export const ProjectLibraryModal: React.FC<ProjectLibraryModalProps> = ({
               <div className="library-cards-grid">
                 {projects.map((p) => {
                   const isOrg = !!p.organizationId;
+                  const sharedRole = isSharedWithMe(p, currentUser?.id, roles) ? roles[p.id] : null;
+                  const canShare = !!currentUser && p.id !== 'proj_sample_001' && (!sharedRole || sharedRole === 'EDITOR');
                   const dateStr = new Date(p.updatedAt).toLocaleDateString('en-GB', {
                     day: 'numeric',
                     month: 'short',
@@ -507,7 +535,11 @@ export const ProjectLibraryModal: React.FC<ProjectLibraryModalProps> = ({
                           <span className="lib-card-code">{p.code}</span>
                           <h3 className="lib-card-title">{p.title}</h3>
                         </div>
-                        {isOrg ? (
+                        {sharedRole ? (
+                          <span className={`share-chip ${sharedRole === 'EDITOR' ? 'role-edit' : 'role-view'}`} title={`Shared with you as ${sharedRole === 'EDITOR' ? 'an editor' : 'a viewer'}`}>
+                            {sharedRole === 'EDITOR' ? 'Can edit' : 'Can view'}
+                          </span>
+                        ) : isOrg ? (
                           <span className="lib-badge org" title={`Shared with ${p.organizationName}`}>
                             <Building2 size={11} />
                             <span>Team</span>
@@ -573,7 +605,18 @@ export const ProjectLibraryModal: React.FC<ProjectLibraryModalProps> = ({
                           >
                             <Download size={13} />
                           </button>
-                          {activeOrg && (
+                          {canShare && onShareProject && (
+                            <button
+                              type="button"
+                              className="lib-action-btn"
+                              title="Share this project"
+                              aria-label={`Share ${p.title}`}
+                              onClick={() => onShareProject(p.id, p.title)}
+                            >
+                              <Share2 size={13} className="text-emerald" />
+                            </button>
+                          )}
+                          {activeOrg && !sharedRole && (
                             <button
                               type="button"
                               className="lib-action-btn"
@@ -606,14 +649,14 @@ export const ProjectLibraryModal: React.FC<ProjectLibraryModalProps> = ({
                           >
                             <Copy size={13} />
                           </button>
-                          <button
+                          {!sharedRole && <button
                             type="button"
                             className="lib-action-btn danger"
                             title="Delete this project from library"
                             onClick={() => handleDeleteProject(p)}
                           >
                             <Trash2 size={13} />
-                          </button>
+                          </button>}
                         </div>
 
                         <button

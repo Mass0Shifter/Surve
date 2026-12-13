@@ -22,7 +22,9 @@ export type FeatureId =
   | 'ORGANIZATION_CREATE'
   | 'SURCON_STAMPING'
   | 'LEGACY_BATCH_IMPORT'
-  | 'EARTH_VIEW_STUDIO';
+  | 'EARTH_VIEW_STUDIO'
+  | 'SHARE_VIEW_LINK'
+  | 'PROJECT_COLLABORATORS';
 
 export interface FeatureDefinition {
   id: FeatureId;
@@ -208,6 +210,22 @@ export const FEATURE_REGISTRY: Record<FeatureId, FeatureDefinition> = {
       'Real-time Alpha Opacity slider for ground feature and fence line comparison',
       '1-Click RFC 7946 GeoJSON and Google Earth 3D KML export & live launch'
     ]
+  },
+  // Sharing is on every plan for now (decision 13 Dec 2026). Change minTier here to gate it later;
+  // ask the owner before limiting collaborators per plan.
+  SHARE_VIEW_LINK: {
+    id: 'SHARE_VIEW_LINK',
+    name: 'View-only links',
+    minTier: 'COMMUNITY',
+    tagline: 'Send a link anyone can open without an account, and withdraw it at any time.',
+    benefits: ['Live or snapshot links with expiry', 'View counts', 'Compare links (old vs new readings)']
+  },
+  PROJECT_COLLABORATORS: {
+    id: 'PROJECT_COLLABORATORS',
+    name: 'Project collaborators',
+    minTier: 'COMMUNITY',
+    tagline: 'Give named people Viewer or Editor access, inside or outside your firm.',
+    benefits: ['Viewer and Editor roles', 'Access requests with approve/deny', 'Activity timeline']
   }
 };
 
