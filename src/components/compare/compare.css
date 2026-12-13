@@ -1,0 +1,46 @@
+/* Compare report: shared by Compare Studio (dark app) and comparison links (light /view/). */
+.cmp { --cmp-ink: #0f172a; --cmp-muted: #475569; --cmp-line: #e2e8f0; --cmp-card: #fff; --cmp-head: #f1f5f9; --cmp-hi: #ecfeff;
+  display: flex; flex-direction: column; gap: 10px; color: var(--cmp-ink); }
+.cmp.theme-dark { --cmp-ink: #f8fafc; --cmp-muted: #94a3b8; --cmp-line: #1e293b; --cmp-card: #162238; --cmp-head: #0f172a; --cmp-hi: rgba(6,182,212,.15); }
+.cmp-summary { border: 1px solid var(--cmp-line); border-left-width: 5px; border-radius: 10px; padding: 12px 14px; background: var(--cmp-card); }
+.cmp-summary.good { border-left-color: #10b981; } .cmp-summary.info { border-left-color: #0ea5e9; }
+.cmp-summary.warn { border-left-color: #f59e0b; } .cmp-summary.bad { border-left-color: #ef4444; }
+.cmp-class { font-weight: 800; font-size: 16px; text-transform: capitalize; }
+.cmp-summary.bad .cmp-class { color: #dc2626; } .cmp-summary.good .cmp-class { color: #059669; }
+.cmp-verdict { margin: 4px 0 10px; color: var(--cmp-muted); font-size: 13px; line-height: 1.5; }
+.cmp-stats { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+.cmp-stats div { display: flex; flex-direction: column; gap: 2px; }
+.cmp-stats span { font-size: 10.5px; text-transform: uppercase; letter-spacing: .04em; color: var(--cmp-muted); }
+.cmp-stats strong { font-family: 'JetBrains Mono', monospace; font-size: 13px; }
+.cmp-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; font-size: 12.5px; color: var(--cmp-muted); }
+.cmp-legend .sw { display: inline-block; width: 22px; height: 0; vertical-align: middle; border-top: 3px solid #0f766e; margin-right: 4px; }
+.cmp-legend .sw.b { border-top: 3px dashed #b91c1c; }
+.cmp-exag { margin-left: auto; display: flex; align-items: center; gap: 8px; }
+.cmp-exag input { width: 140px; accent-color: #0f766e; }
+.cmp-tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--cmp-line); overflow-x: auto; }
+.cmp-tabs button { background: none; border: none; border-bottom: 2px solid transparent; padding: 8px 10px; font: inherit; font-size: 13px; font-weight: 600; color: var(--cmp-muted); cursor: pointer; white-space: nowrap; }
+.cmp-tabs button.active { color: var(--cmp-ink); border-bottom-color: #10b981; }
+.cmp-table-wrap { overflow-x: auto; border: 1px solid var(--cmp-line); border-radius: 10px; background: var(--cmp-card); }
+.cmp-table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+.cmp-table th, .cmp-table td { padding: 7px 9px; border-bottom: 1px solid var(--cmp-line); text-align: left; white-space: nowrap; }
+.cmp-table th { font-size: 10.5px; text-transform: uppercase; letter-spacing: .04em; color: var(--cmp-muted); background: var(--cmp-head); user-select: none; }
+.cmp-table th.sortable { cursor: pointer; }
+.cmp-table .num { text-align: right; font-family: 'JetBrains Mono', monospace; }
+.cmp-table .mono { font-family: 'JetBrains Mono', monospace; }
+.cmp-table tr.ok td:first-child { box-shadow: inset 3px 0 0 #10b981; }
+.cmp-table tr.bad td:first-child { box-shadow: inset 3px 0 0 #ef4444; }
+.cmp-table tr.bad td.num strong { color: #dc2626; }
+.cmp-table tr.hi td { background: var(--cmp-hi); }
+.cmp-flags { margin: 0; padding: 10px 10px 10px 28px; font-size: 13px; line-height: 1.6; }
+.cmp-empty, .cmp-note { color: var(--cmp-muted); font-size: 12px; margin: 0; padding: 4px 2px; }
+.cmp-empty { padding: 14px; }
+.plan-svg-wrap { position: relative; background: #fff; border: 1px solid var(--cmp-line, #e2e8f0); border-radius: 10px; overflow: hidden; }
+.plan-svg { width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; user-select: none; }
+.plan-svg:active { cursor: grabbing; }
+.plan-zoom { position: absolute; right: 10px; bottom: 10px; display: flex; flex-direction: column; gap: 4px; }
+.plan-zoom button { width: 34px; height: 34px; border-radius: 8px; border: 1px solid #e2e8f0; background: #fff; font-size: 18px; cursor: pointer; color: #0f172a; }
+@media (max-width: 640px) {
+  .cmp-table .hide-sm { display: none; }
+  .cmp-exag { margin-left: 0; width: 100%; }
+  .cmp-exag input { flex: 1; }
+}

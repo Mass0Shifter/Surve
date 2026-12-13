@@ -110,7 +110,7 @@ At the end of session 1 it returned `supabase:false, paystack:false, license:tru
 - Part 3 site features: PR #4 (branch `claude/project-thread-5sx7fq`). After merge, and only with the person's OK, run group-by on the two Nnewi cloud projects.
 - Part 1 sharing: branch `claude/project-thread-5sx7fq-sharing` (stacked on PR #4). Migration `0003_sharing.sql` is **not applied**; apply via the Supabase dashboard (Claude in Chrome) only after the person approves, then run the security advisor. Test locally with PGlite: apply 0001–0003, then `supabase/tests/sharing.sql`.
 - Open questions for the person: sharing on all plans or Pro/Firm; view links show coordinates by default; email provider for request notifications (in-app only for now); collaborator limits per plan.
-- Part 2 Compare Studio: next (engine `src/engine/compare/projectCompare.ts`, fixtures already in `src/engine/compare/__fixtures__`). The /view/ page already lazy-loads `src/viewer/CompareSharedView.tsx` for compare links.
+- Part 2 Compare Studio: branch `claude/project-thread-5sx7fq-compare` (stacked on sharing). Engine `src/engine/compare/projectCompare.ts`, UI `src/components/compare/`, /view/ compare links via `src/viewer/CompareSharedView.tsx`, MCP `compare_projects`. After everything is merged, live and 0003 applied: create the compare link NNEWI-OLD vs NNEWI-NEW labelled "Ma Dad" (general access must allow view on both projects; ask first).
 
 ## 5. Known gaps / future work
 

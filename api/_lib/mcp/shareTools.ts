@@ -23,7 +23,7 @@ function fail(message: string): CallToolResult {
   return { isError: true, content: [{ type: 'text', text: message }] };
 }
 function explain(message: string): string {
-  if (/function .* does not exist|PGRST202|project_shares|project_collaborators/i.test(message) && /not exist|Could not find/i.test(message)) {
+  if (/Could not find the function|function .* does not exist|PGRST202|relation .*(project_shares|project_collaborators|project_access_requests).* does not exist|column .*link_access/i.test(message)) {
     return 'Sharing is not switched on for this SealedPlan server yet (database migration 0003).';
   }
   return message;

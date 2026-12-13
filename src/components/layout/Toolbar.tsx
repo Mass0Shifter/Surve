@@ -1,12 +1,13 @@
 import React from 'react';
 import { CadTool } from '../../engine/types';
-import { MousePointer, Hand, PlusCircle, Ruler, Compass, Globe, Undo2, Redo2, History, PanelLeft, PanelRight, Maximize2, Minimize2, Layers, FileText, Building2 } from 'lucide-react';
+import { MousePointer, Hand, PlusCircle, Ruler, Compass, Globe, Undo2, Redo2, History, PanelLeft, PanelRight, Maximize2, Minimize2, Layers, FileText, Building2, GitCompare } from 'lucide-react';
 
 interface ToolbarProps {
   activeTool: CadTool;
   onSelectTool: (tool: CadTool) => void;
   onOpenCogo: () => void;
   onOpenEarthView?: () => void;
+  onOpenCompare?: () => void;
   onOpenTraverse?: () => void;
   onOpenCadStudio?: () => void;
   onOpenTdp?: () => void;
@@ -29,6 +30,7 @@ export const Toolbar: React.FC<ToolbarProps> = ({
   onSelectTool,
   onOpenCogo,
   onOpenEarthView = () => {},
+  onOpenCompare,
   onOpenTraverse,
   onOpenCadStudio,
   onOpenTdp,
@@ -165,6 +167,12 @@ export const Toolbar: React.FC<ToolbarProps> = ({
             <Globe size={15} className="text-cyan" />
             <span className="tool-btn-label">Earth View</span>
           </button>
+          {onOpenCompare && (
+            <button className="tool-btn" title="Compare Studio: compare two surveys of the same land" onClick={onOpenCompare}>
+              <GitCompare size={15} className="text-amber" />
+              <span className="tool-btn-label">Compare</span>
+            </button>
+          )}
         </div>
       </div>
 
