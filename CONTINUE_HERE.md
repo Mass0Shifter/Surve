@@ -107,10 +107,10 @@ At the end of session 1 it returned `supabase:false, paystack:false, license:tru
 
 ## 3f. Session 6 (13 Dec 2026): site features, sharing, Compare Studio
 
-- Part 3 site features: PR #4 (branch `claude/project-thread-5sx7fq`). After merge, and only with the person's OK, run group-by on the two Nnewi cloud projects.
-- Part 1 sharing: branch `claude/project-thread-5sx7fq-sharing` (stacked on PR #4). Migration `0003_sharing.sql` is **not applied**; apply via the Supabase dashboard (Claude in Chrome) only after the person approves, then run the security advisor. Test locally with PGlite: apply 0001–0003, then `supabase/tests/sharing.sql`.
-- Open questions for the person: sharing on all plans or Pro/Firm; view links show coordinates by default; email provider for request notifications (in-app only for now); collaborator limits per plan.
-- Part 2 Compare Studio: branch `claude/project-thread-5sx7fq-compare` (stacked on sharing). Engine `src/engine/compare/projectCompare.ts`, UI `src/components/compare/`, /view/ compare links via `src/viewer/CompareSharedView.tsx`, MCP `compare_projects`. After everything is merged, live and 0003 applied: create the compare link NNEWI-OLD vs NNEWI-NEW labelled "Ma Dad" (general access must allow view on both projects; ask first).
+- Done and live (13 Dec): PRs #4 (site features), #5 (sharing), #6 (Compare Studio) merged into `production-hardening` and redeployed to production. Migration `0003_sharing.sql` applied with the person's OK. Both Nnewi cloud projects grouped (4 buildings each), general access "view", and the "Ma Dad" compare link created.
+- **Bug found after 0003**: creating any project failed ("new row violates row-level security policy for table projects") because the select policy looked the row up by id, which INSERT/upsert ... RETURNING can't see yet. Fix: `0004_projects_read_policy_fix.sql` (checks owner/org columns first). Apply only after the person approves, then run `supabase/tests/create_projects.sql` in the SQL editor and test create via MCP `create_project` and app cloud sync (personal and firm). Don't re-run 0003 after 0004 (it would put the old policy back).
+- Test locally with PGlite: apply 0001 to 0004, then `supabase/tests/sharing.sql` and `supabase/tests/create_projects.sql`.
+- Open questions for the person: sharing on all plans or Pro/Firm; view links show coordinates by default; email provider for request notifications (in-app only for now); collaborator limits per plan. Optional tidy-up: `access_rank` search_path, anon execute on `can_edit_project`.
 
 ## 5. Known gaps / future work
 
