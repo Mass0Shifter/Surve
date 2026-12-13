@@ -77,7 +77,7 @@ function fromCloud(row: CloudSummary & { bundle: NSurveyBundle }): StoredProject
     ownerUserId: row.owner_user_id,
     organizationId: row.organization_id || undefined,
     organizationName: b.scope?.organizationName,
-    pointsCount: b.points?.length ?? 0,
+    pointsCount: (b.points ?? []).filter(p => p.role !== 'detail').length,
     parcelsCount: b.parcels?.length ?? 0,
     gridBelt: b.project?.gridBelt || NigerianGridBelt.MID_BELT,
     bundle: b,

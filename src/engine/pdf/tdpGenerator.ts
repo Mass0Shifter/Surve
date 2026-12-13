@@ -1,5 +1,6 @@
 import { jsPDF } from 'jspdf';
-import { CoordinatePoint, Parcel, ProjectMetadata } from '../types.js';
+import { CoordinatePoint, Parcel, ProjectMetadata, SiteFeature } from '../types.js';
+import { isDetailPoint, featureVertices, effectiveGeometry, centroid as featureCentroid } from '../features/siteFeatures.js';
 import { computeParcel, computeExtents } from '../cogo.js';
 import { getDatumBeltName } from '../datums.js';
 import { determineCadastralSheets } from '../cadastral/sheetIndex.js';
@@ -593,6 +594,15 @@ export interface TdpRenderOptions {
   parcelShadingOverrides?: Record<string, ParcelShadingStyle>;
   enableCollisionDeconfliction?: boolean;
   previewPixelsPerMeter?: number;
+  /** Site features (buildings, rocks…). Drawn only when showFeatures is on; never in the beacon schedule. */
+  features?: SiteFeature[];
+  showFeatures?: boolean;
+}
+
+/** Detail points (feature corners) never appear as beacons, unless a plot really uses them. */
+function beaconsForPlan(points: CoordinatePoint[], parcels: Parcel[]): CoordinatePoint[] {
+  const used = new Set(parcels.flatMap(p => p.pointIds));
+  return points.filter(p => !isDetailPoint(p) || used.has(p.id));
 }
 
 /**
@@ -660,6 +670,8 @@ export function generateTitleDeedPlanPDF(
 ): jsPDF {
   const style = { ...DEFAULT_TDP_STYLE, ...(options.style || {}) };
   const layout = { ...DEFAULT_TDP_LAYOUT, ...(options.layout || {}) };
+  const allPoints = points;
+  points = beaconsForPlan(points, parcels);
   const doc = new jsPDF({
     orientation: options.orientation,
     unit: 'mm',
@@ -1502,6 +1514,49 @@ export function generateTitleDeedPlanPDF(
     }
   }
 
+  // 7b. Site features (optional, off by default): hatched footprints inside the plotted plots
+  if (options.showFeatures && options.features?.length) {
+    const plotted = new Set(targetParcels.flatMap(p => p.pointIds));
+    const rings = targetParcels.map(p => featureVertices(p, allPoints).map(v => ({ x: v.easting, y: v.northing }))).filter(r => r.length >= 3);
+    const inPlot = (c: { x: number; y: number }) => rings.some(r => {
+      let inside = false;
+      for (let i = 0, j = r.length - 1; i < r.length; j = i++) {
+        const a = r[i], b = r[j];
+        if ((a.y > c.y) !== (b.y > c.y) && c.x < ((b.x - a.x) * (c.y - a.y)) / (b.y - a.y) + a.x) inside = !inside;
+      }
+      return inside;
+    });
+    doc.setDrawColor(71, 85, 105);
+    doc.setLineWidth(0.2);
+    for (const f of options.features) {
+      if (f.hidden) continue;
+      const verts = featureVertices(f, allPoints);
+      if (!verts.length) continue;
+      const world = verts.map(v => ({ x: v.easting, y: v.northing }));
+      const geom = effectiveGeometry(f, verts.length);
+      const c = geom === 'polygon' ? featureCentroid(world) : world[0];
+      if (options.planType !== 'layout' && !inPlot(c) && !verts.some(v => plotted.has(v.id))) continue;
+      const mapVerts = verts.map(v => ({ x: toMapX(v.easting), y: toMapY(v.northing) }));
+      if (geom === 'point') {
+        doc.circle(mapVerts[0].x, mapVerts[0].y, 0.8, 'S');
+      } else {
+        for (let i = 0; i < (geom === 'polygon' ? mapVerts.length : mapVerts.length - 1); i++) {
+          const a = mapVerts[i], b = mapVerts[(i + 1) % mapVerts.length];
+          doc.line(a.x, a.y, b.x, b.y);
+        }
+        if (geom === 'polygon') {
+          doc.setLineWidth(0.1);
+          clipAndDrawPolygonHatch(doc, mapVerts, 45, 1.2);
+          doc.setLineWidth(0.2);
+        }
+      }
+      doc.setFont('helvetica', 'italic');
+      doc.setFontSize(5);
+      doc.setTextColor(71, 85, 105);
+      doc.text(f.name, toMapX(c.x), toMapY(c.y) + (geom === 'point' ? 2.5 : 0.8), { align: 'center' });
+    }
+  }
+
   // 8. Draw Concrete Beacon Symbols & De-conflicted Labels
   const bRadius = style.beaconSize || 1.4;
   const bLineWidth = style.beaconLineWidth || 0.3;
@@ -2090,6 +2145,7 @@ export function generateCoordinateSchedulePDF(
   currentUser?: { fullName?: string; title?: string; surconNumber?: string; signatureUrl?: string; digitalSealUrl?: string } | null,
   activeOrg?: { name?: string; officialSealUrl?: string } | null
 ): jsPDF {
+  points = beaconsForPlan(points, parcels);
   const doc = new jsPDF({
     orientation: 'portrait',
     unit: 'mm',

@@ -5,7 +5,7 @@
  */
 
 import { NSurveyBundle, downloadProjectPack } from './nsurvBundle';
-import { NigerianGridBelt, ProjectMetadata, CoordinatePoint, Parcel, CadLayers, TdpProjectConfig } from '../types';
+import { NigerianGridBelt, ProjectMetadata, CoordinatePoint, Parcel, CadLayers, TdpProjectConfig, SiteFeature } from '../types';
 import { SAMPLE_PROJECT_METADATA, SAMPLE_COORDINATES, SAMPLE_PARCELS } from '../sampleData';
 
 const DB_NAME = 'NSurvey_Geomatics_DB';
@@ -38,6 +38,7 @@ export interface ActiveSessionState {
   project: ProjectMetadata;
   points: CoordinatePoint[];
   parcels: Parcel[];
+  features?: SiteFeature[];
   tdpConfig?: TdpProjectConfig;
   currentLoadedProjectId?: string | null;
   savedAt: number;
@@ -246,7 +247,7 @@ export async function saveProjectToLibrary(
   const db = await openDatabase();
 
   const code = (bundle.project.code || `JOB-${new Date().getFullYear()}-${Math.floor(100 + Math.random() * 900)}`).trim();
-  const pointsCount = bundle.points.length;
+  const pointsCount = bundle.points.filter(p => p.role !== 'detail').length;
   const parcelsCount = bundle.parcels.length;
   const gridBelt = bundle.project.gridBelt || NigerianGridBelt.MID_BELT;
 
@@ -428,7 +429,7 @@ export async function batchSaveProjectsToLibrary(
     const key = `${code.toUpperCase()}_${ownerUserId}`;
     const existing = existingMap.get(key);
 
-    const pointsCount = bundle.points.length;
+    const pointsCount = bundle.points.filter(p => p.role !== 'detail').length;
     const parcelsCount = bundle.parcels.length;
     const gridBelt = bundle.project.gridBelt || NigerianGridBelt.MID_BELT;
 
@@ -530,6 +531,7 @@ export async function updateProjectInLibrary(
     project?: ProjectMetadata;
     points?: CoordinatePoint[];
     parcels?: Parcel[];
+    features?: SiteFeature[];
     tdpConfig?: TdpProjectConfig;
     layers?: CadLayers;
   }
@@ -545,6 +547,7 @@ export async function updateProjectInLibrary(
       project: data.project || existing.bundle.project,
       points: data.points || existing.bundle.points,
       parcels: data.parcels || existing.bundle.parcels,
+      features: data.features || existing.bundle.features || [],
       layers: data.layers !== undefined ? data.layers : existing.bundle.layers,
       tdpConfig: data.tdpConfig !== undefined ? data.tdpConfig : existing.bundle.tdpConfig
     };
@@ -555,6 +558,7 @@ export async function updateProjectInLibrary(
       same(updatedBundle.project, existing.bundle.project) &&
       same(updatedBundle.points, existing.bundle.points) &&
       same(updatedBundle.parcels, existing.bundle.parcels) &&
+      same(updatedBundle.features ?? [], existing.bundle.features ?? []) &&
       same(updatedBundle.layers, existing.bundle.layers) &&
       same(updatedBundle.tdpConfig, existing.bundle.tdpConfig)
     ) {
@@ -569,7 +573,7 @@ export async function updateProjectInLibrary(
       location: updatedBundle.project.location || existing.location,
       surveyFirm: updatedBundle.project.surveyFirm || existing.surveyFirm,
       surveyorName: updatedBundle.project.surveyorName || existing.surveyorName,
-      pointsCount: updatedBundle.points.length,
+      pointsCount: updatedBundle.points.filter(p => p.role !== 'detail').length,
       parcelsCount: updatedBundle.parcels.length,
       gridBelt: updatedBundle.project.gridBelt || existing.gridBelt,
       bundle: updatedBundle,
@@ -601,6 +605,7 @@ export async function saveActiveSessionState(session: {
   project: ProjectMetadata;
   points: CoordinatePoint[];
   parcels: Parcel[];
+  features?: SiteFeature[];
   tdpConfig?: TdpProjectConfig;
   currentLoadedProjectId?: string | null;
 }): Promise<void> {
@@ -611,6 +616,7 @@ export async function saveActiveSessionState(session: {
       project: session.project,
       points: session.points,
       parcels: session.parcels,
+      features: session.features ?? [],
       tdpConfig: session.tdpConfig,
       currentLoadedProjectId: session.currentLoadedProjectId,
       savedAt: Date.now()

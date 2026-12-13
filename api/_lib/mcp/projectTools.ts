@@ -3,9 +3,11 @@ import { z } from 'zod';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
 import type { McpAuth } from './auth.js';
-import { CoordinatePoint, NigerianGridBelt, Parcel, ProjectMetadata } from '../../../src/engine/types.js';
+import { CoordinatePoint, NigerianGridBelt, Parcel, ProjectMetadata, SiteFeature } from '../../../src/engine/types.js';
+import { NSURV_BUNDLE_VERSION, type NSurveyBundle } from '../../../src/engine/storage/nsurvBundle.js';
+import { groupPointsIntoFeatures, pointsOnlyUsedBy, sanitizeFeatures } from '../../../src/engine/features/siteFeatures.js';
+import { featureSchema, featureKindSchema, pointRoleSchema, toFeature, checkFeatureRefs, featureReport } from './featureSchema.js';
 import { computeParcel } from '../../../src/engine/cogo.js';
-import type { NSurveyBundle } from '../../../src/engine/storage/nsurvBundle.js';
 
 /**
  * Tools that work on the user's cloud project library (table public.projects,
@@ -21,7 +23,8 @@ const pointSchema = z.object({
   elevation: z.number().optional(),
   code: z.string().optional(),
   description: z.string().optional(),
-  isControl: z.boolean().optional()
+  isControl: z.boolean().optional(),
+  role: pointRoleSchema.optional()
 });
 
 const parcelSchema = z.object({
@@ -114,13 +117,17 @@ function emptyMeta(): ProjectMetadata {
   };
 }
 
-function checkRefs(points: CoordinatePoint[], parcels: Parcel[]): void {
+function checkRefs(points: CoordinatePoint[], parcels: Parcel[], features: SiteFeature[] = []): void {
   const ids = new Set(points.map(p => p.id));
   for (const parcel of parcels) {
     const missing = parcel.pointIds.filter(id => !ids.has(id));
     if (missing.length) throw new Error(`Plot ${parcel.plotNumber} uses beacon(s) that are not in the project: ${missing.join(', ')}`);
   }
+  checkFeatureRefs(points, features);
 }
+
+/** Older bundles have no features. */
+const featuresOf = (b: NSurveyBundle): SiteFeature[] => sanitizeFeatures(b.features);
 
 export function registerProjectTools(server: McpServer, auth: McpAuth): void {
   const db = auth.db;
@@ -138,7 +145,9 @@ export function registerProjectTools(server: McpServer, auth: McpAuth): void {
       const row = await load(id);
       const next = change(structuredClone(row.bundle!));
       if (typeof next === 'string') return fail(next);
-      checkRefs(next.points, next.parcels);
+      next.features = featuresOf(next);
+      if (next.features.length) next.version = NSURV_BUNDLE_VERSION;
+      checkRefs(next.points, next.parcels, next.features);
       const { data, error } = await db
         .from('projects')
         .update({ bundle: next })
@@ -175,14 +184,15 @@ export function registerProjectTools(server: McpServer, auth: McpAuth): void {
 
   server.registerTool('get_project', {
     title: 'Open a project',
-    description: 'A project\'s title-block details, beacons (points) and plots (parcels), with each plot\'s computed area and perimeter.',
+    description: 'A project\'s title-block details, points (beacons, control and detail points, see role), plots (parcels) with computed area and perimeter, and site features (buildings, rocks, trees…) with footprint area, self-crossing warning, host plot, setback and encroachment.',
     inputSchema: {
       projectId: z.string(),
       includePoints: z.boolean().default(true),
-      includeParcels: z.boolean().default(true)
+      includeParcels: z.boolean().default(true),
+      includeFeatures: z.boolean().default(true)
     },
     annotations: RO
-  }, safe(async ({ projectId, includePoints, includeParcels }) => {
+  }, safe(async ({ projectId, includePoints, includeParcels, includeFeatures }) => {
     const row = await load(projectId);
     const b = row.bundle!;
     return ok({
@@ -194,7 +204,8 @@ export function registerProjectTools(server: McpServer, auth: McpAuth): void {
             const r = computeParcel(p, b.points);
             return { ...p, areaSqm: r ? Math.round(r.areaSquareMeters * 1000) / 1000 : null, perimeter: r ? Math.round(r.perimeter * 1000) / 1000 : null };
           })
-        : undefined
+        : undefined,
+      features: includeFeatures ? featuresOf(b).map(f => featureReport(f, b.points, b.parcels)) : undefined
     });
   }));
 
@@ -205,19 +216,22 @@ export function registerProjectTools(server: McpServer, auth: McpAuth): void {
       project: metaSchema,
       points: z.array(pointSchema).default([]),
       parcels: z.array(parcelSchema).default([]),
+      features: z.array(featureSchema).default([]).describe('Site features (buildings, rocks…); their vertices are points, normally with role "detail"'),
       organizationId: z.string().uuid().optional()
     },
     annotations: WRITE
-  }, safe(async ({ project, points, parcels, organizationId }) => {
+  }, safe(async ({ project, points, parcels, features, organizationId }) => {
     const list = parcels.map(p => ({ ...p, id: p.id || p.plotNumber }));
-    checkRefs(points, list);
+    const taken = new Set<string>();
+    const feats = features.map(f => { const x = toFeature(f, taken); taken.add(x.id); return x; });
+    checkRefs(points, list, feats);
     const meta = { ...emptyMeta(), ...project } as ProjectMetadata;
     if (!meta.code) meta.code = `JOB-${new Date().getFullYear()}-${randomBytes(2).toString('hex').toUpperCase()}`;
     const id = `proj_${Date.now()}_${randomBytes(4).toString('hex')}`;
     const bundle: NSurveyBundle = {
-      format: 'NSURVEY_PROJECT_BUNDLE', version: '1.0.0', exportedAt: Date.now(), app: 'SealedPlan',
+      format: 'NSURVEY_PROJECT_BUNDLE', version: NSURV_BUNDLE_VERSION, exportedAt: Date.now(), app: 'SealedPlan',
       scope: { ownerUserId: auth.user.id, organizationId },
-      project: meta, points, parcels: list
+      project: meta, points, parcels: list, features: feats
     };
     const { data, error } = await db
       .from('projects')
@@ -236,8 +250,8 @@ export function registerProjectTools(server: McpServer, auth: McpAuth): void {
   }, safe(({ projectId, project }) => mutate(projectId, b => ({ ...b, project: { ...b.project, ...project } as ProjectMetadata }))));
 
   server.registerTool('upsert_points', {
-    title: 'Add or update beacons',
-    description: 'Add beacons to a project, or replace the coordinates of beacons with the same id.',
+    title: 'Add or update points',
+    description: 'Add points to a project, or replace points with the same id. Use role "detail" for corners of buildings and other site features so they are never treated as beacons.',
     inputSchema: { projectId: z.string(), points: z.array(pointSchema).min(1).max(20000) },
     annotations: { ...WRITE, idempotentHint: true }
   }, safe(({ projectId, points }) => mutate(projectId, b => {
@@ -247,14 +261,16 @@ export function registerProjectTools(server: McpServer, auth: McpAuth): void {
   })));
 
   server.registerTool('delete_points', {
-    title: 'Remove beacons',
-    description: 'Remove beacons from a project. Refused if a plot still uses one of them.',
+    title: 'Remove points',
+    description: 'Remove points from a project. Refused if a plot or site feature still uses one of them.',
     inputSchema: { projectId: z.string(), pointIds: z.array(z.string()).min(1) },
     annotations: DESTRUCTIVE
   }, safe(({ projectId, pointIds }) => mutate(projectId, b => {
     const drop = new Set(pointIds);
     const inUse = b.parcels.filter(p => p.pointIds.some(id => drop.has(id))).map(p => p.plotNumber);
     if (inUse.length) return `These beacons are used by plot(s) ${inUse.join(', ')}. Change or remove those plots first.`;
+    const inFeat = featuresOf(b).filter(f => f.pointIds.some(id => drop.has(id))).map(f => f.name);
+    if (inFeat.length) return `These points are corners of feature(s) ${inFeat.join(', ')}. Change or remove those features first (delete_features can remove their points too).`;
     return { ...b, points: b.points.filter(p => !drop.has(p.id)) };
   })));
 
@@ -281,6 +297,65 @@ export function registerProjectTools(server: McpServer, auth: McpAuth): void {
     const drop = new Set(plotNumbers);
     return { ...b, parcels: b.parcels.filter(p => !drop.has(p.plotNumber)) };
   })));
+
+  server.registerTool('upsert_features', {
+    title: 'Add or update site features',
+    description: 'Add site features (buildings, structures, walls, fences, rocks, trees, wells, poles, roads, drains, water) or replace features with the same id. Features are not plots: they never form a title. Vertices must be existing points; add them first with upsert_points (role "detail").',
+    inputSchema: { projectId: z.string(), features: z.array(featureSchema).min(1).max(5000) },
+    annotations: { ...WRITE, idempotentHint: true }
+  }, safe(({ projectId, features }) => mutate(projectId, b => {
+    const current = featuresOf(b);
+    const byId = new Map(current.map(f => [f.id, f]));
+    const taken = new Set(byId.keys());
+    for (const input of features) {
+      const f = toFeature(input, taken);
+      byId.set(f.id, { ...byId.get(f.id), ...f });
+      taken.add(f.id);
+    }
+    return { ...b, features: [...byId.values()] };
+  })));
+
+  server.registerTool('delete_features', {
+    title: 'Remove site features',
+    description: 'Remove site features by id. Set deletePoints to also remove their detail points that no plot or other feature uses.',
+    inputSchema: { projectId: z.string(), featureIds: z.array(z.string()).min(1), deletePoints: z.boolean().default(false) },
+    annotations: DESTRUCTIVE
+  }, safe(({ projectId, featureIds, deletePoints }) => mutate(projectId, b => {
+    const current = featuresOf(b);
+    const drop = new Set(featureIds);
+    const unknown = featureIds.filter(id => !current.some(f => f.id === id));
+    if (unknown.length) return `No feature(s) with id ${unknown.join(', ')}.`;
+    const dropPts = new Set(deletePoints ? pointsOnlyUsedBy(featureIds, current, b.parcels) : []);
+    return { ...b, features: current.filter(f => !drop.has(f.id)), points: b.points.filter(p => !dropPts.has(p.id)) };
+  })));
+
+  server.registerTool('group_points_into_features', {
+    title: 'Group points into site features',
+    description: 'Every point with the given code (default BLDG) and the same description becomes one feature (default kind building), vertices in table order; those points become detail points. Running it again replaces, never duplicates. dryRun (default true) only reports what would change: show the user and ask before running it with dryRun false, because it changes their saved project.',
+    inputSchema: {
+      projectId: z.string(),
+      code: z.string().default('BLDG'),
+      kind: featureKindSchema.default('building'),
+      dryRun: z.boolean().default(true)
+    },
+    annotations: WRITE
+  }, safe(async ({ projectId, code, kind, dryRun }) => {
+    const row = await load(projectId);
+    const b = row.bundle!;
+    const r = groupPointsIntoFeatures(b.points, { code, kind, existingFeatures: featuresOf(b) });
+    const report = {
+      features: r.created.map(f => featureReport(f, r.points, b.parcels)),
+      detailPoints: r.created.reduce((n, f) => n + f.pointIds.length, 0),
+      skippedPointIds: r.skippedPointIds
+    };
+    if (dryRun || !r.created.length) return ok(report, r.created.length ? 'Dry run: nothing saved. Run again with dryRun false to save.' : `No points with code ${code} and a description.`);
+    const saved = await mutate(projectId, bb => {
+      const again = groupPointsIntoFeatures(bb.points, { code, kind, existingFeatures: featuresOf(bb) });
+      return { ...bb, points: again.points, features: again.features };
+    });
+    if (saved.isError) return saved;
+    return ok(report, 'Saved. The app picks this up on its next sync.');
+  }));
 
   server.registerTool('delete_project', {
     title: 'Delete a project',

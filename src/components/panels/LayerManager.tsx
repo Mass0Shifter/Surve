@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { CadLayers } from '../../engine/types';
+import { featureLayerOn, FEATURE_LAYER_DEFAULTS, FeatureLayerKey } from '../../engine/features/siteFeatures';
 import { Eye, EyeOff, Layers, ChevronDown, ChevronUp, Mountain } from 'lucide-react';
 
 interface LayerManagerProps {
@@ -23,11 +24,18 @@ export const LayerManager: React.FC<LayerManagerProps> = ({ layers, onToggleLaye
     { key: 'gridCrosses', label: 'Grid Crosses', color: '#94a3b8' },
     { key: 'controls', label: 'Control Triangles', color: '#f59e0b' },
     { key: 'alignments', label: 'Road Alignments & Curves', color: '#ec4899' },
-    { key: 'chainages', label: 'Chainage Ticks & Labels', color: '#38bdf8' }
+    { key: 'chainages', label: 'Chainage Ticks & Labels', color: '#38bdf8' },
+    { key: 'features', label: 'Site Features (buildings…)', color: '#f59e0b' },
+    { key: 'featureLabels', label: 'Feature Names', color: '#fbbf24' },
+    { key: 'featureAreas', label: 'Feature Footprint Areas', color: '#fcd34d' },
+    { key: 'detailPoints', label: 'Detail Points', color: '#a8a29e' },
+    { key: 'detailPointLabels', label: 'Detail Point IDs', color: '#d6d3d1' }
   ];
+  const isOn = (key: keyof CadLayers) =>
+    key in FEATURE_LAYER_DEFAULTS ? featureLayerOn(layers, key as FeatureLayerKey) : !!layers[key];
 
   const booleanLayers = layerItems as { key: keyof CadLayers; label: string; color: string }[];
-  const activeCount = booleanLayers.filter(i => (layers[i.key] as boolean)).length;
+  const activeCount = booleanLayers.filter(i => isOn(i.key)).length;
 
   return (
     <div className="layers-panel-container">
@@ -52,7 +60,7 @@ export const LayerManager: React.FC<LayerManagerProps> = ({ layers, onToggleLaye
       {!isCollapsed && (
         <div className="layers-list">
           {layerItems.map(item => {
-            const isVisible = layers[item.key] as boolean;
+            const isVisible = isOn(item.key);
             return (
               <div
                 key={item.key}

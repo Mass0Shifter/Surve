@@ -1,5 +1,7 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
-import { CoordinatePoint, Parcel, ProjectMetadata, CadLayers, CadTool, HistorySnapshot, SetoutOverlay, AlignmentOverlay, NigerianGridBelt, TdpProjectConfig } from './engine/types';
+import { CoordinatePoint, Parcel, ProjectMetadata, CadLayers, CadTool, HistorySnapshot, SetoutOverlay, AlignmentOverlay, NigerianGridBelt, TdpProjectConfig, SiteFeature, FeatureKind } from './engine/types';
+import { FeaturesPanel } from './components/panels/FeaturesPanel';
+import { groupPointsIntoFeatures, convertParcelToFeature, orderIdsAroundCentroid, pointsOnlyUsedBy, remapFeaturePointIds, uniqueFeatureId, featureKindInfo, markAsDetail, beaconPoints, FEATURE_LAYER_DEFAULTS, featureLayerOn, FeatureLayerKey } from './engine/features/siteFeatures';
 import { SAMPLE_PROJECT_METADATA, SAMPLE_COORDINATES, SAMPLE_PARCELS } from './engine/sampleData';
 import { Header } from './components/layout/Header';
 import { Toolbar } from './components/layout/Toolbar';
@@ -19,7 +21,7 @@ import { getOrganizationsForUser, getActiveOrganization, refreshOrganizations } 
 import { confirmCheckout, loadOfflineLicense } from './engine/subscription/subscriptionEngine';
 import { ErrorBoundary } from './components/common/ErrorBoundary';
 import { DesktopTitleBar } from './components/desktop/DesktopTitleBar';
-import { ChevronRight, ChevronLeft, Layers, MapPin, Map as MapIcon, LayoutGrid, Shapes, X as XIcon, Compass, Route, Gauge, Crosshair, Globe2, Sigma, FolderOpen, FileText, Mountain, Spline, Scissors, Upload } from 'lucide-react';
+import { ChevronRight, ChevronLeft, Layers, MapPin, Map as MapIcon, LayoutGrid, Shapes, X as XIcon, Compass, Route, Gauge, Crosshair, Globe2, Sigma, FolderOpen, FileText, Mountain, Spline, Scissors, Upload, Building2 } from 'lucide-react';
 import { useMediaQuery, PHONE_QUERY } from './lib/useMediaQuery';
 import { lazyWhenOpen } from './lib/lazyModal';
 import type { PaymentNotice } from './components/subscription/SubscriptionStudioModal';
@@ -90,7 +92,7 @@ const WorkspaceApp: React.FC = () => {
   const [isLeftVisible, setIsLeftVisible] = useState<boolean>(true);
   const [isRightVisible, setIsRightVisible] = useState<boolean>(() => window.innerWidth > 1100);
   // Phone layout: canvas fills the screen; panels open as a bottom sheet from the tab bar.
-  const [mobilePanel, setMobilePanel] = useState<'map' | 'points' | 'plots' | 'layers' | 'tools'>('map');
+  const [mobilePanel, setMobilePanel] = useState<'map' | 'points' | 'plots' | 'features' | 'layers' | 'tools'>('map');
   const [studioNoticeDismissed, setStudioNoticeDismissed] = useState<boolean>(false);
 
   const isDraggingLeftRef = useRef(false);
@@ -136,6 +138,12 @@ const WorkspaceApp: React.FC = () => {
     return SAMPLE_PARCELS;
   });
 
+  // Site features (buildings, rocks, trees…). Not plots.
+  const [features, setFeatures] = useState<SiteFeature[]>([]);
+  const [selectedFeatureId, setSelectedFeatureId] = useState<string | null>(null);
+  /** draw_feature tool: what is being drawn and its vertices so far. */
+  const [drawingFeature, setDrawingFeature] = useState<{ kind: FeatureKind; name: string; ids: string[] } | null>(null);
+
   // Project-Scoped Title Deed Plan Studio Configuration State
   const [tdpConfig, setTdpConfig] = useState<TdpProjectConfig | undefined>(undefined);
 
@@ -143,8 +151,8 @@ const WorkspaceApp: React.FC = () => {
   const [undoStack, setUndoStack] = useState<HistorySnapshot[]>([]);
   const [redoStack, setRedoStack] = useState<HistorySnapshot[]>([]);
 
-  const stateRef = useRef({ points, parcels, project });
-  stateRef.current = { points, parcels, project };
+  const stateRef = useRef({ points, parcels, project, features });
+  stateRef.current = { points, parcels, project, features };
 
   // Active Tool & Selection State
   const [activeTool, setActiveTool] = useState<CadTool>('select');
@@ -269,6 +277,7 @@ const WorkspaceApp: React.FC = () => {
         setProject(session.project);
         setPoints(session.points);
         setParcels(session.parcels);
+        setFeatures(session.features ?? []);
         if (session.tdpConfig) {
           setTdpConfig(session.tdpConfig);
         }
@@ -340,6 +349,7 @@ const WorkspaceApp: React.FC = () => {
     parcelFill: true,
     gridCrosses: true,
     controls: true,
+    ...FEATURE_LAYER_DEFAULTS,
     // DTM Contour defaults
     contours: false,
     contourInterval: 2,
@@ -352,7 +362,7 @@ const WorkspaceApp: React.FC = () => {
 
   const handleToggleLayer = (layerKey: keyof CadLayers) => {
     setLayers(prev => {
-      const val = prev[layerKey];
+      const val = layerKey in FEATURE_LAYER_DEFAULTS ? featureLayerOn(prev, layerKey as FeatureLayerKey) : prev[layerKey];
       if (typeof val === 'boolean') {
         return { ...prev, [layerKey]: !val };
       }
@@ -436,12 +446,13 @@ const WorkspaceApp: React.FC = () => {
   useEffect(() => {
     if (autoSaveEnabled) {
       const timer = setTimeout(async () => {
-        await saveActiveSessionState({ project, points, parcels, tdpConfig, currentLoadedProjectId });
+        await saveActiveSessionState({ project, points, parcels, features, tdpConfig, currentLoadedProjectId });
         if (currentLoadedProjectId) {
           await updateProjectInLibrary(currentLoadedProjectId, {
             project,
             points,
             parcels,
+            features,
             tdpConfig,
             layers
           });
@@ -455,7 +466,7 @@ const WorkspaceApp: React.FC = () => {
       localStorage.setItem(AUTOSAVE_KEY, 'false');
       setLastSavedTime(null);
     }
-  }, [project, points, parcels, tdpConfig, layers, currentLoadedProjectId, autoSaveEnabled]);
+  }, [project, points, parcels, features, tdpConfig, layers, currentLoadedProjectId, autoSaveEnabled]);
 
   const handleToggleAutoSave = () => {
     setAutoSaveEnabled(prev => !prev);
@@ -474,6 +485,7 @@ const WorkspaceApp: React.FC = () => {
     const snapshot: HistorySnapshot = {
       points: JSON.parse(JSON.stringify(current.points)),
       parcels: JSON.parse(JSON.stringify(current.parcels)),
+      features: JSON.parse(JSON.stringify(current.features)),
       project: JSON.parse(JSON.stringify(current.project)),
       description,
       timestamp: Date.now()
@@ -491,6 +503,7 @@ const WorkspaceApp: React.FC = () => {
     const redoSnapshot: HistorySnapshot = {
       points: JSON.parse(JSON.stringify(current.points)),
       parcels: JSON.parse(JSON.stringify(current.parcels)),
+      features: JSON.parse(JSON.stringify(current.features)),
       project: JSON.parse(JSON.stringify(current.project)),
       description: 'Current State',
       timestamp: Date.now()
@@ -499,6 +512,7 @@ const WorkspaceApp: React.FC = () => {
 
     setPoints(previous.points);
     setParcels(previous.parcels);
+    setFeatures(previous.features ?? []);
     setProject(previous.project);
     setUndoStack(prev => prev.slice(0, -1));
   }, [undoStack]);
@@ -512,6 +526,7 @@ const WorkspaceApp: React.FC = () => {
     const undoSnapshot: HistorySnapshot = {
       points: JSON.parse(JSON.stringify(current.points)),
       parcels: JSON.parse(JSON.stringify(current.parcels)),
+      features: JSON.parse(JSON.stringify(current.features)),
       project: JSON.parse(JSON.stringify(current.project)),
       description: 'Before Redo',
       timestamp: Date.now()
@@ -520,6 +535,7 @@ const WorkspaceApp: React.FC = () => {
 
     setPoints(next.points);
     setParcels(next.parcels);
+    setFeatures(next.features ?? []);
     setProject(next.project);
     setRedoStack(prev => prev.slice(0, -1));
   }, [redoStack]);
@@ -534,6 +550,7 @@ const WorkspaceApp: React.FC = () => {
         {
           points: JSON.parse(JSON.stringify(current.points)),
           parcels: JSON.parse(JSON.stringify(current.parcels)),
+          features: JSON.parse(JSON.stringify(current.features)),
           project: JSON.parse(JSON.stringify(current.project)),
           description: 'State before jump',
           timestamp: Date.now()
@@ -545,6 +562,7 @@ const WorkspaceApp: React.FC = () => {
       setUndoStack(undoStack.slice(0, index));
       setPoints(target.points);
       setParcels(target.parcels);
+      setFeatures(target.features ?? []);
       setProject(target.project);
     } else {
       const target = redoStack[index];
@@ -554,6 +572,7 @@ const WorkspaceApp: React.FC = () => {
         {
           points: JSON.parse(JSON.stringify(current.points)),
           parcels: JSON.parse(JSON.stringify(current.parcels)),
+          features: JSON.parse(JSON.stringify(current.features)),
           project: JSON.parse(JSON.stringify(current.project)),
           description: 'State before jump',
           timestamp: Date.now()
@@ -565,6 +584,7 @@ const WorkspaceApp: React.FC = () => {
       setRedoStack(redoStack.slice(0, index));
       setPoints(target.points);
       setParcels(target.parcels);
+      setFeatures(target.features ?? []);
       setProject(target.project);
     }
   };
@@ -608,6 +628,7 @@ const WorkspaceApp: React.FC = () => {
           pointIds: p.pointIds.map(pid => (pid === oldId ? updatedPt.id : pid))
         }))
       );
+      setFeatures(prev => remapFeaturePointIds(prev, pid => (pid === oldId ? updatedPt.id : pid)));
     }
 
     if (selectedPointId === oldId) {
@@ -659,6 +680,7 @@ const WorkspaceApp: React.FC = () => {
         }))
         .filter(p => p.pointIds.length >= 3)
     );
+    setFeatures(prev => remapFeaturePointIds(prev, pid => (pid === id ? null : pid)).filter(f => f.pointIds.length > 0));
     if (selectedPointId === id) setSelectedPointId(null);
   };
 
@@ -692,6 +714,7 @@ const WorkspaceApp: React.FC = () => {
 
     setPoints(updatedPoints);
     setParcels(updatedParcels);
+    setFeatures(prev => remapFeaturePointIds(prev, pid => renamedMap.get(pid) || pid));
     if (selectedPointId) {
       setSelectedPointId(renamedMap.get(selectedPointId) || selectedPointId);
     }
@@ -781,6 +804,7 @@ const WorkspaceApp: React.FC = () => {
     setProject(SAMPLE_PROJECT_METADATA);
     setPoints(SAMPLE_COORDINATES);
     setParcels(SAMPLE_PARCELS);
+    setFeatures([]);
     setSelectedPointId(null);
     setSelectedParcelId(SAMPLE_PARCELS[0]?.id || null);
     setSetoutOverlay(null);
@@ -841,6 +865,8 @@ const WorkspaceApp: React.FC = () => {
     });
     setPoints([]);
     setParcels([]);
+    setFeatures([]);
+    setSelectedFeatureId(null);
     setTdpConfig(undefined);
     setSelectedPointId(null);
     setSelectedParcelId(null);
@@ -882,8 +908,11 @@ const WorkspaceApp: React.FC = () => {
     setProject(bundle.project);
     setPoints(bundle.points);
     setParcels(bundle.parcels);
+    setFeatures(bundle.features ?? []);
+    setSelectedFeatureId(null);
+    setDrawingFeature(null);
     if (bundle.layers) {
-      setLayers(bundle.layers);
+      setLayers({ ...FEATURE_LAYER_DEFAULTS, ...bundle.layers });
     }
     if (bundle.tdpConfig) {
       setTdpConfig(bundle.tdpConfig);
@@ -895,6 +924,131 @@ const WorkspaceApp: React.FC = () => {
     setSetoutOverlay(null);
     setAlignmentOverlay(null);
   };
+
+  // ─── Site feature handlers ────────────────────────────────────────────────
+  const handleUpdateFeature = (f: SiteFeature) => {
+    recordSnapshot(`Edit Feature ${f.name}`);
+    setFeatures(prev => prev.map(x => (x.id === f.id ? f : x)));
+  };
+
+  const handleDeleteFeature = (id: string, alsoDeletePoints: boolean) => {
+    const f = features.find(x => x.id === id);
+    if (!f) return;
+    recordSnapshot(`Delete Feature ${f.name}`);
+    if (alsoDeletePoints) {
+      const drop = new Set(pointsOnlyUsedBy([id], features, parcels));
+      setPoints(prev => prev.filter(p => !drop.has(p.id)));
+    }
+    setFeatures(prev => prev.filter(x => x.id !== id));
+    if (selectedFeatureId === id) setSelectedFeatureId(null);
+  };
+
+  const handleGroupByCode = (code: string, kind: FeatureKind) => {
+    const r = groupPointsIntoFeatures(points, { code, kind, existingFeatures: features });
+    if (!r.created.length) {
+      alert(`No points with code "${code}" and a description were found.`);
+      return;
+    }
+    recordSnapshot(`Group ${code} points into ${r.created.length} features`);
+    setPoints(r.points);
+    setFeatures(r.features);
+    setSelectedFeatureId(r.created[0]?.id ?? null);
+    const skipped = r.skippedPointIds.length ? `\n\n${r.skippedPointIds.length} point(s) had code ${code} but no description and were left alone: ${r.skippedPointIds.slice(0, 10).join(', ')}` : '';
+    alert(`Created or updated ${r.created.length} ${featureKindInfo(kind).label.toLowerCase()}(s): ${r.created.map(f => `${f.name} (${f.pointIds.length} pts)`).join(', ')}.${skipped}`);
+  };
+
+  const handleConvertParcel = (parcelId: string, kind: FeatureKind) => {
+    try {
+      const r = convertParcelToFeature(parcelId, parcels, points, kind, features);
+      recordSnapshot(`Convert plot to ${featureKindInfo(kind).label}`);
+      setParcels(r.parcels);
+      setPoints(r.points);
+      setFeatures(prev => [...prev, r.feature]);
+      setSelectedFeatureId(r.feature.id);
+      if (selectedParcelId === parcelId) setSelectedParcelId(r.parcels[0]?.id ?? null);
+    } catch (err: any) {
+      alert(err.message);
+    }
+  };
+
+  const handleOrderFeatureVertices = (id: string) => {
+    const f = features.find(x => x.id === id);
+    if (!f) return;
+    recordSnapshot(`Order vertices of ${f.name}`);
+    setFeatures(prev => prev.map(x => (x.id === id ? { ...x, pointIds: orderIdsAroundCentroid(x.pointIds, points) } : x)));
+  };
+
+  const createFeature = (kind: FeatureKind, name: string, ids: string[]) => {
+    const known = new Map(points.map(p => [p.id.toLowerCase(), p.id]));
+    const resolved = ids.map(id => known.get(id.toLowerCase()));
+    const missing = ids.filter((_, i) => !resolved[i]);
+    if (missing.length) {
+      alert(`These point IDs are not in the project: ${missing.join(', ')}`);
+      return;
+    }
+    const pointIds = resolved as string[];
+    const info = featureKindInfo(kind);
+    const feature: SiteFeature = {
+      id: uniqueFeatureId(name, features),
+      kind,
+      name,
+      geometry: pointIds.length >= 3 ? (info.defaultGeometry === 'polyline' ? 'polyline' : 'polygon') : pointIds.length === 2 ? 'polyline' : 'point',
+      pointIds
+    };
+    // Beacons used by plots stay beacons; only unused points become detail points.
+    const plotIds = new Set(parcels.flatMap(p => p.pointIds));
+    recordSnapshot(`Create ${info.label} ${name}`);
+    setPoints(prev => markAsDetail(prev, pointIds.filter(id => !plotIds.has(id))));
+    setFeatures(prev => [...prev, feature]);
+    setSelectedFeatureId(feature.id);
+  };
+
+  const handleStartDrawFeature = (kind: FeatureKind, name: string) => {
+    setDrawingFeature({ kind, name, ids: [] });
+    setActiveTool('draw_feature');
+    if (isPhone) setMobilePanel('map');
+  };
+
+  const handleDrawFeatureClick = (easting: number, northing: number, snappedId: string | null) => {
+    if (!drawingFeature) {
+      setDrawingFeature({ kind: 'building', name: 'Building', ids: [] });
+    }
+    let id = snappedId;
+    if (!id) {
+      const existing = new Set(points.map(p => p.id.toLowerCase()));
+      let n = points.filter(p => p.role === 'detail').length + 1;
+      while (existing.has(`d${n}`)) n++;
+      id = `D${n}`;
+      recordSnapshot(`Add detail point ${id}`);
+      const pt: CoordinatePoint = { id, easting: Math.round(easting * 1000) / 1000, northing: Math.round(northing * 1000) / 1000, role: 'detail', code: 'DET' };
+      setPoints(prev => [...prev, pt]);
+    }
+    const vid = id;
+    setDrawingFeature(prev => {
+      const base = prev ?? { kind: 'building' as FeatureKind, name: 'Building', ids: [] };
+      if (base.ids[base.ids.length - 1] === vid) return base;
+      return { ...base, ids: [...base.ids, vid] };
+    });
+  };
+
+  const finishDrawFeature = () => {
+    if (drawingFeature && drawingFeature.ids.length) createFeature(drawingFeature.kind, drawingFeature.name, drawingFeature.ids);
+    setDrawingFeature(null);
+    setActiveTool('select');
+  };
+
+  // Leaving the draw tool from the toolbar abandons the drawing.
+  useEffect(() => {
+    if (activeTool !== 'draw_feature' && drawingFeature) setDrawingFeature(null);
+    if (activeTool === 'draw_feature' && !drawingFeature) setDrawingFeature({ kind: 'building', name: 'Building', ids: [] });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeTool]);
+
+  // Title Deed Plans never show detail points (feature corners) as beacons.
+  const planPoints = React.useMemo(() => {
+    const used = new Set(parcels.flatMap(p => p.pointIds));
+    return points.filter(p => p.role !== 'detail' || used.has(p.id));
+  }, [points, parcels]);
 
   const handleLoadBundleRef = useRef(handleLoadBundle);
   handleLoadBundleRef.current = handleLoadBundle;
@@ -914,6 +1068,37 @@ const WorkspaceApp: React.FC = () => {
       onCursorMove={(e, n) => setCursorCoord({ easting: e, northing: n })}
       setoutOverlay={setoutOverlay}
       alignmentOverlay={alignmentOverlay}
+      features={features}
+      selectedFeatureId={selectedFeatureId}
+      onSelectFeature={(id) => { setSelectedFeatureId(id); if (id && isPhone) setMobilePanel('features'); }}
+      drawFeatureIds={drawingFeature?.ids}
+      onDrawFeatureClick={handleDrawFeatureClick}
+    />
+  );
+  const drawFeatureBar = activeTool === 'draw_feature' && drawingFeature ? (
+    <div className="draw-feature-bar" role="status">
+      <Building2 size={14} className="text-amber" />
+      <span>Drawing {featureKindInfo(drawingFeature.kind).label.toLowerCase()} “{drawingFeature.name}”: {drawingFeature.ids.length} point{drawingFeature.ids.length === 1 ? '' : 's'}</span>
+      <button className="btn-secondary-sm" disabled={!drawingFeature.ids.length} onClick={() => setDrawingFeature(d => (d ? { ...d, ids: d.ids.slice(0, -1) } : d))}>Undo point</button>
+      <button className="btn-primary-sm" disabled={!drawingFeature.ids.length} onClick={finishDrawFeature}>Finish</button>
+      <button className="btn-secondary-sm" onClick={() => { setDrawingFeature(null); setActiveTool('select'); }}>Cancel</button>
+    </div>
+  ) : null;
+  const featuresPanelEl = (
+    <FeaturesPanel
+      features={features}
+      points={points}
+      parcels={parcels}
+      selectedFeatureId={selectedFeatureId}
+      onSelectFeature={setSelectedFeatureId}
+      onUpdateFeature={handleUpdateFeature}
+      onDeleteFeature={handleDeleteFeature}
+      onGroupByCode={handleGroupByCode}
+      onConvertParcel={handleConvertParcel}
+      onOrderVertices={handleOrderFeatureVertices}
+      onStartDraw={handleStartDrawFeature}
+      onCreateFromIds={createFeature}
+      selectedPointId={selectedPointId}
     />
   );
   const coordinateTableEl = (
@@ -925,6 +1110,7 @@ const WorkspaceApp: React.FC = () => {
       onUpdatePoint={handleUpdatePoint}
       onDeletePoint={handleDeletePoint}
       onBatchImport={handleBatchImport}
+      features={features}
     />
   );
   const parcelInspectorEl = (
@@ -938,6 +1124,7 @@ const WorkspaceApp: React.FC = () => {
       onUpdateParcel={handleUpdateParcel}
       onDeleteParcel={handleDeleteParcel}
       onBatchImportParcels={handleBatchImportParcels}
+      features={features}
     />
   );
   const layerManagerEl = (
@@ -950,6 +1137,7 @@ const WorkspaceApp: React.FC = () => {
   const mobilePanelTitle =
     mobilePanel === 'points' ? `Points (${points.length})`
     : mobilePanel === 'plots' ? `Plots (${parcels.length})`
+    : mobilePanel === 'features' ? `Features (${features.length})`
     : mobilePanel === 'layers' ? 'Layers'
     : mobilePanel === 'tools' ? 'Tools & Studios'
     : '';
@@ -1004,6 +1192,7 @@ const WorkspaceApp: React.FC = () => {
           project={project}
           points={points}
           parcels={parcels}
+          features={features}
           autoSaveEnabled={autoSaveEnabled}
           lastSavedTime={lastSavedTime}
           onToggleAutoSave={handleToggleAutoSave}
@@ -1020,7 +1209,8 @@ const WorkspaceApp: React.FC = () => {
               organizationName: activeOrg?.name
             },
             layers,
-            tdpConfig
+            tdpConfig,
+            features
           })}
           onImportNSurv={() => nativeNSurvInputRef.current?.click()}
           onLoadSample={handleLoadSample}
@@ -1098,8 +1288,10 @@ const WorkspaceApp: React.FC = () => {
           isViewMode={true}
           onClose={() => setActiveView('workspace')}
           project={project}
-          points={points}
+          points={planPoints}
           parcels={parcels}
+          features={features}
+          featurePoints={points}
           currentUser={currentUser}
           activeOrg={activeOrg}
           initialSelectedParcelId={selectedParcelId || undefined}
@@ -1145,6 +1337,7 @@ const WorkspaceApp: React.FC = () => {
               <main className="app-workspace phone-workspace">
                 <section className="workspace-center">
                   {canvasEl}
+                  {drawFeatureBar}
                 </section>
                 {mobilePanel !== 'map' && (
                   <div className="mobile-sheet" role="dialog" aria-label={mobilePanelTitle}>
@@ -1158,6 +1351,7 @@ const WorkspaceApp: React.FC = () => {
                     <div className="mobile-sheet-body">
                       {mobilePanel === 'points' && coordinateTableEl}
                       {mobilePanel === 'plots' && parcelInspectorEl}
+                      {mobilePanel === 'features' && featuresPanelEl}
                       {mobilePanel === 'layers' && layerManagerEl}
                       {mobilePanel === 'tools' && (
                         <div className="mobile-tools-grid">
@@ -1178,6 +1372,7 @@ const WorkspaceApp: React.FC = () => {
                   { id: 'map', label: 'Map', icon: <MapIcon size={20} /> },
                   { id: 'points', label: 'Points', icon: <MapPin size={20} /> },
                   { id: 'plots', label: 'Plots', icon: <Shapes size={20} /> },
+                  { id: 'features', label: 'Features', icon: <Building2 size={20} /> },
                   { id: 'layers', label: 'Layers', icon: <Layers size={20} /> },
                   { id: 'tools', label: 'Tools', icon: <LayoutGrid size={20} /> }
                 ] as const).map(tab => (
@@ -1200,15 +1395,8 @@ const WorkspaceApp: React.FC = () => {
             {/* Left Side: Coordinate Table */}
             {isLeftVisible ? (
               <aside className="workspace-sidebar left-sidebar" style={{ width: `${leftWidth}px` }}>
-                <CoordinateTable
-                  points={points}
-                  selectedPointId={selectedPointId}
-                  onSelectPoint={setSelectedPointId}
-                  onAddPoint={handleAddPoint}
-                  onUpdatePoint={handleUpdatePoint}
-                  onDeletePoint={handleDeletePoint}
-                  onBatchImport={handleBatchImport}
-                />
+                {coordinateTableEl}
+                {featuresPanelEl}
                 {/* Left Resizer Drag Handle */}
                 <div
                   className="resizer-handle resizer-right"
@@ -1231,6 +1419,7 @@ const WorkspaceApp: React.FC = () => {
             {/* Center: Interactive 2D Vector CAD Canvas */}
             <section className="workspace-center">
               {canvasEl}
+              {drawFeatureBar}
             </section>
 
             {/* Right Side: Parcel Inspector & Layer Manager */}
@@ -1252,6 +1441,7 @@ const WorkspaceApp: React.FC = () => {
                   onUpdateParcel={handleUpdateParcel}
                   onDeleteParcel={handleDeleteParcel}
                   onBatchImportParcels={handleBatchImportParcels}
+                  features={features}
                 />
                 <LayerManager
                   layers={layers}
@@ -1276,7 +1466,7 @@ const WorkspaceApp: React.FC = () => {
           <StatusBar
             cursorEasting={cursorCoord.easting}
             cursorNorthing={cursorCoord.northing}
-            beaconCount={points.length}
+            beaconCount={beaconPoints(points).length}
             parcelCount={parcels.length}
             project={project}
           />
@@ -1400,6 +1590,7 @@ const WorkspaceApp: React.FC = () => {
         parcels={parcels}
         selectedParcelId={selectedParcelId}
         onSelectParcel={setSelectedParcelId}
+        features={features}
       />
 
       {/* Horizontal Alignment & Earthworks Studio Modal */}
@@ -1585,6 +1776,7 @@ const WorkspaceApp: React.FC = () => {
         currentParcels={parcels}
         currentLayers={layers}
         currentTdpConfig={tdpConfig}
+        currentFeatures={features}
         currentProjectId={currentLoadedProjectId}
         currentUser={currentUser}
         activeOrg={activeOrg}

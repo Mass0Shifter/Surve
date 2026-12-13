@@ -14,9 +14,10 @@ import {
   NSurveyBundle,
   parseNSurvBundle,
   downloadNSurvBundle,
-  parseProjectPack
+  parseProjectPack,
+  NSURV_BUNDLE_VERSION
 } from '../../engine/storage/nsurvBundle';
-import { ProjectMetadata, CoordinatePoint, Parcel, CadLayers, TdpProjectConfig } from '../../engine/types';
+import { ProjectMetadata, CoordinatePoint, Parcel, CadLayers, TdpProjectConfig, SiteFeature } from '../../engine/types';
 import { UserProfile } from '../../engine/auth/authTypes';
 import { Organization } from '../../engine/organization/orgTypes';
 import {
@@ -49,6 +50,7 @@ interface ProjectLibraryModalProps {
   currentParcels: Parcel[];
   currentLayers?: CadLayers;
   currentTdpConfig?: TdpProjectConfig;
+  currentFeatures?: SiteFeature[];
   currentProjectId?: string | null;
   currentUser: UserProfile | null;
   activeOrg: Organization | null;
@@ -64,6 +66,7 @@ export const ProjectLibraryModal: React.FC<ProjectLibraryModalProps> = ({
   currentParcels,
   currentLayers,
   currentTdpConfig,
+  currentFeatures,
   currentProjectId,
   currentUser,
   activeOrg,
@@ -154,7 +157,7 @@ export const ProjectLibraryModal: React.FC<ProjectLibraryModalProps> = ({
 
       const bundle: NSurveyBundle = {
         format: 'NSURVEY_PROJECT_BUNDLE',
-        version: '1.0.0',
+        version: NSURV_BUNDLE_VERSION,
         exportedAt: Date.now(),
         app: 'SealedPlan',
         scope: {
@@ -166,6 +169,7 @@ export const ProjectLibraryModal: React.FC<ProjectLibraryModalProps> = ({
         project: currentProject,
         points: currentPoints,
         parcels: currentParcels,
+        features: currentFeatures ?? [],
         layers: currentLayers,
         tdpConfig: currentTdpConfig
       };
@@ -294,7 +298,9 @@ export const ProjectLibraryModal: React.FC<ProjectLibraryModalProps> = ({
   const handleExportNSurv = (p: StoredProject) => {
     downloadNSurvBundle(p.bundle.project, p.bundle.points, p.bundle.parcels, {
       scope: p.bundle.scope,
-      layers: p.bundle.layers
+      layers: p.bundle.layers,
+      tdpConfig: p.bundle.tdpConfig,
+      features: p.bundle.features
     });
   };
 
@@ -546,6 +552,11 @@ export const ProjectLibraryModal: React.FC<ProjectLibraryModalProps> = ({
                           <Layers size={11} />
                           <span>{p.pointsCount} Beacons</span>
                         </span>
+                        {(p.bundle.features?.length ?? 0) > 0 && (
+                          <span className="lib-stat-pill">
+                            <span>{p.bundle.features!.length} Features</span>
+                          </span>
+                        )}
                         <span className="lib-stat-pill">
                           <span>{p.parcelsCount} Plots</span>
                         </span>

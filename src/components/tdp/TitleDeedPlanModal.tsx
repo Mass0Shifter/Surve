@@ -1,5 +1,5 @@
 import React, { useState, useMemo, useCallback, useEffect, useRef } from 'react';
-import { ProjectMetadata, CoordinatePoint, Parcel, TdpProjectConfig } from '../../engine/types';
+import { ProjectMetadata, CoordinatePoint, Parcel, TdpProjectConfig, SiteFeature } from '../../engine/types';
 import {
   generateTitleDeedPlanPDF,
   generateCoordinateSchedulePDF,
@@ -74,6 +74,9 @@ interface TitleDeedPlanModalProps {
   initialTdpConfig?: TdpProjectConfig;
   onSaveTdpConfig?: (config: TdpProjectConfig) => void;
   onClose: () => void;
+  /** Site features and the full point list they reference (points above are beacons only). */
+  features?: SiteFeature[];
+  featurePoints?: CoordinatePoint[];
 }
 
 export const TitleDeedPlanModal: React.FC<TitleDeedPlanModalProps> = ({
@@ -87,8 +90,11 @@ export const TitleDeedPlanModal: React.FC<TitleDeedPlanModalProps> = ({
   initialSelectedParcelId,
   initialTdpConfig,
   onSaveTdpConfig,
-  onClose
+  onClose,
+  features = [],
+  featurePoints
 }) => {
+  const [showFeatures, setShowFeatures] = useState<boolean>(false);
   // Navigation Tabs: 'specs' (Plan Specs & Layout) | 'design' (Design & Template Studio) | 'layers' (Element Layers Inspector)
   const [activeTab, setActiveTab] = useState<'specs' | 'design' | 'layers'>('specs');
   const [selectedPlotFilter, setSelectedPlotFilter] = useState<string>('ALL');
@@ -821,10 +827,12 @@ export const TitleDeedPlanModal: React.FC<TitleDeedPlanModalProps> = ({
       },
       elementTransforms,
       enableCollisionDeconfliction,
-      previewPixelsPerMeter: pixelsPerMeter
+      previewPixelsPerMeter: pixelsPerMeter,
+      features,
+      showFeatures
     };
 
-    const doc = generateTitleDeedPlanPDF(project, points, parcels, opts);
+    const doc = generateTitleDeedPlanPDF(project, showFeatures && featurePoints ? featurePoints : points, parcels, opts);
     const fileName = `${project.code || 'TDP'}_${planType === 'single_plot' ? (selectedParcel?.plotNumber || 'PLOT') : planType === 'selected_plots' ? 'SELECTED_PLOTS' : 'LAYOUT'}.pdf`;
     doc.save(fileName);
   };
@@ -858,11 +866,13 @@ export const TitleDeedPlanModal: React.FC<TitleDeedPlanModalProps> = ({
       },
       elementTransforms,
       enableCollisionDeconfliction,
-      previewPixelsPerMeter: pixelsPerMeter
+      previewPixelsPerMeter: pixelsPerMeter,
+      features,
+      showFeatures
     };
 
     // Generate crisp vector PDF and trigger clean print window
-    const doc = generateTitleDeedPlanPDF(project, points, parcels, opts);
+    const doc = generateTitleDeedPlanPDF(project, showFeatures && featurePoints ? featurePoints : points, parcels, opts);
     doc.autoPrint();
     const blobUrl = doc.output('bloburl');
     window.open(blobUrl, '_blank');
@@ -1186,6 +1196,17 @@ export const TitleDeedPlanModal: React.FC<TitleDeedPlanModalProps> = ({
                       />
                       <span>Geodetic Grid Crosses ({gridStep}m intervals)</span>
                     </label>
+
+                    {features.length > 0 && (
+                      <label className="checkbox-label" style={{ margin: 0 }} title="Drawn hatched inside the plot on the PDF; never listed in the beacon schedule">
+                        <input
+                          type="checkbox"
+                          checked={showFeatures}
+                          onChange={(e) => setShowFeatures(e.target.checked)}
+                        />
+                        <span>Show buildings/features on the PDF ({features.length})</span>
+                      </label>
+                    )}
                   </div>
 
                   {/* Cadastral Sheet Index Badge */}

@@ -1,6 +1,6 @@
 import React from 'react';
 import { CadTool } from '../../engine/types';
-import { MousePointer, Hand, PlusCircle, Ruler, Compass, Globe, Undo2, Redo2, History, PanelLeft, PanelRight, Maximize2, Minimize2, Layers, FileText } from 'lucide-react';
+import { MousePointer, Hand, PlusCircle, Ruler, Compass, Globe, Undo2, Redo2, History, PanelLeft, PanelRight, Maximize2, Minimize2, Layers, FileText, Building2 } from 'lucide-react';
 
 interface ToolbarProps {
   activeTool: CadTool;
@@ -51,6 +51,7 @@ export const Toolbar: React.FC<ToolbarProps> = ({
     { id: 'select', label: 'Select Object', icon: <MousePointer size={15} /> },
     { id: 'pan', label: 'Pan Viewport', icon: <Hand size={15} /> },
     { id: 'add_beacon', label: 'Add Beacon (Click Canvas)', icon: <PlusCircle size={15} /> },
+    { id: 'draw_feature', label: 'Draw Site Feature (building, rock, tree…)', icon: <Building2 size={15} /> },
     { id: 'measure', label: 'Measure Distance & Bearing', icon: <Ruler size={15} /> }
   ];
 

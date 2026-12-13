@@ -1,5 +1,5 @@
 import React, { useState, useMemo, useRef } from 'react';
-import { CoordinatePoint, Parcel, ProjectMetadata, NigerianGridBelt } from '../../engine/types';
+import { CoordinatePoint, Parcel, ProjectMetadata, NigerianGridBelt, SiteFeature } from '../../engine/types';
 import { computeParcel } from '../../engine/cogo';
 import {
   Layers,
@@ -43,6 +43,8 @@ interface ParcelInspectorProps {
   onUpdateParcel: (updatedParcel: Parcel) => boolean;
   onDeleteParcel: (id: string) => void;
   onBatchImportParcels?: (importedParcels: Parcel[], importedPoints?: CoordinatePoint[], mode?: 'update' | 'append') => void;
+  /** Site features, so plot DXF/SCR exports include the buildings inside each plot. */
+  features?: SiteFeature[];
 }
 
 export const ParcelInspector: React.FC<ParcelInspectorProps> = ({
@@ -54,7 +56,8 @@ export const ParcelInspector: React.FC<ParcelInspectorProps> = ({
   onAddParcel,
   onUpdateParcel,
   onDeleteParcel,
-  onBatchImportParcels
+  onBatchImportParcels,
+  features = []
 }) => {
   const [searchQuery, setSearchQuery] = useState('');
   const [sortBy, setSortBy] = useState<'plot_asc' | 'plot_desc' | 'area_desc' | 'area_asc' | 'beacons_desc'>('plot_asc');
@@ -110,10 +113,10 @@ export const ParcelInspector: React.FC<ParcelInspectorProps> = ({
       : `${targetParcelsToExport.length}_PARCELS`;
 
     if (exportFormat === 'dxf') {
-      const dxf = generateParcelsDXF(defaultProject, points, targetParcelsToExport);
+      const dxf = generateParcelsDXF(defaultProject, points, targetParcelsToExport, features);
       downloadFile(dxf, `${baseName}.dxf`, 'application/dxf');
     } else if (exportFormat === 'scr') {
-      const scr = generateParcelsSCR(defaultProject, points, targetParcelsToExport);
+      const scr = generateParcelsSCR(defaultProject, points, targetParcelsToExport, features);
       downloadFile(scr, `${baseName}.scr`, 'text/plain');
     } else {
       if (csvExportType === 'manifest') {
@@ -146,10 +149,10 @@ export const ParcelInspector: React.FC<ParcelInspectorProps> = ({
 
     const baseName = p.plotNumber.replace(/\s+/g, '_');
     if (fmt === 'dxf') {
-      const dxf = generateParcelsDXF(defaultProject, points, [p]);
+      const dxf = generateParcelsDXF(defaultProject, points, [p], features);
       downloadFile(dxf, `${baseName}.dxf`, 'application/dxf');
     } else {
-      const scr = generateParcelsSCR(defaultProject, points, [p]);
+      const scr = generateParcelsSCR(defaultProject, points, [p], features);
       downloadFile(scr, `${baseName}.scr`, 'text/plain');
     }
   };
