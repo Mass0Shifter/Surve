@@ -28,6 +28,17 @@ interface CadCanvasProps {
   drawFeatureIds?: string[];
   /** draw_feature click: snapped existing point id, or null for an empty spot. */
   onDrawFeatureClick?: (easting: number, northing: number, snappedPointId: string | null) => void;
+  /** Compare Studio overlay: project B dashed, with exaggerated shift vectors A → B. */
+  comparison?: CadComparisonOverlay | null;
+}
+
+export interface CadComparisonOverlay {
+  points: CoordinatePoint[];
+  parcels: Parcel[];
+  features?: SiteFeature[];
+  vectors: { id: string; fromE: number; fromN: number; dE: number; dN: number; ok: boolean }[];
+  exaggeration: number;
+  label?: string;
 }
 
 export const CadCanvas: React.FC<CadCanvasProps> = ({
@@ -47,7 +58,8 @@ export const CadCanvas: React.FC<CadCanvasProps> = ({
   selectedFeatureId = null,
   onSelectFeature,
   drawFeatureIds = [],
-  onDrawFeatureClick
+  onDrawFeatureClick,
+  comparison = null
 }) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -359,6 +371,48 @@ export const CadCanvas: React.FC<CadCanvasProps> = ({
       ctx.stroke();
       ctx.setLineDash([]);
       scr.forEach(p => { ctx.beginPath(); ctx.arc(p.x, p.y, 5, 0, Math.PI * 2); ctx.fillStyle = '#fbbf24'; ctx.fill(); });
+      ctx.restore();
+    }
+
+    // 2.55 Compare Studio overlay: B dashed red, vectors green (within tolerance) / red.
+    if (comparison) {
+      ctx.save();
+      drawFeatures(ctx, comparison.features ?? [], comparison.points, worldToScreen, layers, { color: '#f87171', dashed: true, fillAlpha: 0, showAreas: false, showLabels: false });
+      const cm = new Map(comparison.points.map(p => [p.id, p]));
+      ctx.strokeStyle = '#f87171';
+      ctx.lineWidth = 1.6;
+      ctx.setLineDash([7, 5]);
+      for (const pc of comparison.parcels) {
+        const v = pc.pointIds.map(id => cm.get(id)).filter(Boolean).map(p => worldToScreen(p!.easting, p!.northing));
+        if (v.length < 3) continue;
+        ctx.beginPath();
+        v.forEach((p, i) => (i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)));
+        ctx.closePath();
+        ctx.stroke();
+      }
+      ctx.setLineDash([]);
+      for (const p of comparison.points) {
+        if (p.role === 'detail') continue;
+        const s2 = worldToScreen(p.easting, p.northing);
+        ctx.strokeStyle = '#f87171';
+        ctx.lineWidth = 1.4;
+        ctx.strokeRect(s2.x - 3.5, s2.y - 3.5, 7, 7);
+      }
+      for (const v of comparison.vectors) {
+        const a = worldToScreen(v.fromE, v.fromN);
+        const b = worldToScreen(v.fromE + v.dE * comparison.exaggeration, v.fromN + v.dN * comparison.exaggeration);
+        const len = Math.hypot(b.x - a.x, b.y - a.y);
+        if (len < 1) continue;
+        ctx.strokeStyle = ctx.fillStyle = v.ok ? '#34d399' : '#f87171';
+        ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
+        const ang = Math.atan2(b.y - a.y, b.x - a.x), h = Math.min(9, len / 2);
+        ctx.beginPath();
+        ctx.moveTo(b.x, b.y);
+        ctx.lineTo(b.x - h * Math.cos(ang - 0.4), b.y - h * Math.sin(ang - 0.4));
+        ctx.lineTo(b.x - h * Math.cos(ang + 0.4), b.y - h * Math.sin(ang + 0.4));
+        ctx.closePath(); ctx.fill();
+      }
       ctx.restore();
     }
 
@@ -706,7 +760,8 @@ export const CadCanvas: React.FC<CadCanvasProps> = ({
     alignmentOverlay,
     features,
     selectedFeatureId,
-    drawFeatureIds
+    drawFeatureIds,
+    comparison
   ]);
 
   // Mouse Interaction Handlers

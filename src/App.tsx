@@ -6,7 +6,7 @@ import { SAMPLE_PROJECT_METADATA, SAMPLE_COORDINATES, SAMPLE_PARCELS } from './e
 import { Header } from './components/layout/Header';
 import { Toolbar } from './components/layout/Toolbar';
 import { StatusBar } from './components/layout/StatusBar';
-import { CadCanvas } from './components/cad/CadCanvas';
+import { CadCanvas, CadComparisonOverlay } from './components/cad/CadCanvas';
 import { CoordinateTable } from './components/tables/CoordinateTable';
 import { ParcelInspector } from './components/panels/ParcelInspector';
 import { LayerManager } from './components/panels/LayerManager';
@@ -22,7 +22,7 @@ import { getOrganizationsForUser, getActiveOrganization, refreshOrganizations } 
 import { confirmCheckout, loadOfflineLicense } from './engine/subscription/subscriptionEngine';
 import { ErrorBoundary } from './components/common/ErrorBoundary';
 import { DesktopTitleBar } from './components/desktop/DesktopTitleBar';
-import { ChevronRight, ChevronLeft, Layers, MapPin, Map as MapIcon, LayoutGrid, Shapes, X as XIcon, Compass, Route, Gauge, Crosshair, Globe2, Sigma, FolderOpen, FileText, Mountain, Spline, Scissors, Upload, Building2, Share2, Eye as EyeIcon, AlertTriangle } from 'lucide-react';
+import { ChevronRight, ChevronLeft, Layers, MapPin, Map as MapIcon, LayoutGrid, Shapes, X as XIcon, Compass, Route, Gauge, Crosshair, Globe2, Sigma, FolderOpen, FileText, Mountain, Spline, Scissors, Upload, Building2, Share2, Eye as EyeIcon, AlertTriangle, GitCompare } from 'lucide-react';
 import { useMediaQuery, PHONE_QUERY } from './lib/useMediaQuery';
 import { lazyWhenOpen } from './lib/lazyModal';
 import type { PaymentNotice } from './components/subscription/SubscriptionStudioModal';
@@ -53,6 +53,7 @@ const ProjectLibraryModal = lazyWhenOpen(() => import('./components/library/Proj
 const SubscriptionStudioModal = lazyWhenOpen(() => import('./components/subscription/SubscriptionStudioModal').then(m => ({ default: m.SubscriptionStudioModal })));
 const ShareDialog = lazyWhenOpen(() => import('./components/sharing/ShareDialog').then(m => ({ default: m.ShareDialog })));
 const RequestAccessDialog = lazyWhenOpen(() => import('./components/sharing/RequestAccessDialog').then(m => ({ default: m.RequestAccessDialog })));
+const CompareStudioModal = lazyWhenOpen(() => import('./components/compare/CompareStudioModal').then(m => ({ default: m.CompareStudioModal })));
 const UpgradePromptModal = lazyWhenOpen(() => import('./components/subscription/UpgradePromptModal').then(m => ({ default: m.UpgradePromptModal })));
 
 const STORAGE_KEY = 'nsurvey_project_state_v1';
@@ -207,6 +208,8 @@ const WorkspaceApp: React.FC = () => {
   const [appNotice, setAppNotice] = useState<string | null>(null);
   const [accessAsk, setAccessAsk] = useState<{ target: string; knownTitle?: string; role: 'VIEWER' | 'EDITOR' } | null>(null);
   const readOnly = isReadOnlyRole(accessRole);
+  const [isCompareOpen, setIsCompareOpen] = useState(false);
+  const [comparisonOverlay, setComparisonOverlay] = useState<CadComparisonOverlay | null>(null);
 
   // Boot: restore the Supabase session, verify any stored offline licence,
   // and finish a Paystack checkout if we are returning from one.
@@ -553,6 +556,9 @@ const WorkspaceApp: React.FC = () => {
     const id = projectId === undefined ? currentLoadedProjectId : projectId;
     setShare({ projectId: id && id !== 'proj_sample_001' ? id : null, title: title || project.title || 'Untitled project', tab });
   };
+
+  // A comparison overlay belongs to the project it was made for.
+  useEffect(() => { setComparisonOverlay(null); }, [currentLoadedProjectId]);
 
   // Viewers can't draw or add beacons.
   useEffect(() => {
@@ -1217,6 +1223,7 @@ const WorkspaceApp: React.FC = () => {
       selectedFeatureId={selectedFeatureId}
       onSelectFeature={(id) => { setSelectedFeatureId(id); if (id && isPhone) setMobilePanel('features'); }}
       drawFeatureIds={drawingFeature?.ids}
+      comparison={comparisonOverlay}
       onDrawFeatureClick={handleDrawFeatureClick}
     />
   );
@@ -1300,6 +1307,7 @@ const WorkspaceApp: React.FC = () => {
     { label: 'Road Alignment', icon: <Route size={22} />, run: () => checkFeatureOrRun('ALIGNMENT_STUDIO', () => setIsAlignmentOpen(true)) },
     { label: 'Vertical Curves', icon: <Spline size={22} />, run: () => checkFeatureOrRun('VERTICAL_ALIGNMENT', () => setIsVerticalOpen(true)) },
     { label: 'Subdivision', icon: <Scissors size={22} />, run: () => checkFeatureOrRun('SUBDIVISION_STUDIO', () => setIsSubdivisionOpen(true)) },
+    { label: 'Compare', icon: <GitCompare size={22} />, run: () => setIsCompareOpen(true) },
     { label: 'Import CSV', icon: <Upload size={22} />, run: () => setIsCsvImporterOpen(true) },
     { label: 'Project Library', icon: <FolderOpen size={22} />, run: () => setIsLibraryOpen(true) },
     { label: pendingRequests ? `Share (${pendingRequests})` : 'Share', icon: <Share2 size={22} />, run: () => openShare(undefined, undefined, pendingRequests ? 'requests' : 'people') },
@@ -1400,6 +1408,7 @@ const WorkspaceApp: React.FC = () => {
           onToggleLeft={() => setIsLeftVisible(v => !v)}
           onToggleRight={() => setIsRightVisible(v => !v)}
           onToggleMaximize={handleToggleMaximizeCanvas}
+          onOpenCompare={() => setIsCompareOpen(true)}
           onOpenShare={() => openShare(undefined, undefined, pendingRequests ? 'requests' : 'people')}
           pendingRequests={pendingRequests}
         />
@@ -1419,6 +1428,14 @@ const WorkspaceApp: React.FC = () => {
           </span>
           <button className="btn-primary-sm" onClick={() => void handleResolveConflict('reload')}>Reload</button>
           <button className="btn-secondary-sm" onClick={() => void handleResolveConflict('keep_copy')}>Keep mine as a copy</button>
+        </div>
+      )}
+      {comparisonOverlay && activeView === 'workspace' && (
+        <div className="compare-overlay-bar" role="status">
+          <GitCompare size={14} />
+          <span>Comparing with “{comparisonOverlay.label}”: B dashed red, shift vectors ×{comparisonOverlay.exaggeration} (green within tolerance, red outside).</span>
+          <button className="btn-secondary-sm" onClick={() => setIsCompareOpen(true)}>Open Compare Studio</button>
+          <button className="icon-btn" aria-label="Hide comparison" onClick={() => setComparisonOverlay(null)}><XIcon size={14} /></button>
         </div>
       )}
       {appNotice && (
@@ -1480,6 +1497,7 @@ const WorkspaceApp: React.FC = () => {
             onSelectTool={setActiveTool}
             onOpenCogo={() => setIsCogoOpen(true)}
             onOpenEarthView={() => checkFeatureOrRun('EARTH_VIEW_STUDIO', () => setIsEarthViewOpen(true))}
+            onOpenCompare={() => setIsCompareOpen(true)}
             onOpenTraverse={() => checkFeatureOrRun('TRAVERSE_BALANCING', () => setIsTraverseOpen(true))}
             onOpenCadStudio={() => checkFeatureOrRun('DXF_STUDIO', () => setActiveView(v => v === 'cad_studio' ? 'workspace' : 'cad_studio'))}
             onOpenTdp={() => checkFeatureOrRun('TDP_PRINT_STUDIO', () => setActiveView(v => v === 'tdp_studio' ? 'workspace' : 'tdp_studio'))}
@@ -1969,6 +1987,19 @@ const WorkspaceApp: React.FC = () => {
         onSubscriptionUpdated={(updated) => {
           setCurrentUser({ ...updated });
         }}
+      />
+
+      {/* Compare Studio */}
+      <CompareStudioModal
+        isOpen={isCompareOpen}
+        onClose={() => setIsCompareOpen(false)}
+        currentProjectId={currentLoadedProjectId}
+        project={project}
+        points={points}
+        parcels={parcels}
+        features={features}
+        signedIn={!!currentUser}
+        onShowOnMap={setComparisonOverlay}
       />
 
       {/* Sharing */}

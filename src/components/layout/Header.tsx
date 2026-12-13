@@ -33,6 +33,7 @@ interface HeaderProps {
   onOpenSetout: () => void;
   onOpenDatumTransform: () => void;
   onOpenEarthView?: () => void;
+  onOpenCompare?: () => void;
   onOpenAlignment: () => void;
   onOpenVerticalAlignment: () => void;
   onOpenSubdivision: () => void;
@@ -90,6 +91,7 @@ export const Header: React.FC<HeaderProps> = ({
   onOpenSetout,
   onOpenDatumTransform,
   onOpenEarthView = () => {},
+  onOpenCompare,
   onOpenAlignment,
   onOpenVerticalAlignment,
   onOpenSubdivision,
@@ -212,6 +214,7 @@ export const Header: React.FC<HeaderProps> = ({
           onOpenSetout={onOpenSetout}
           onOpenDatumTransform={onOpenDatumTransform}
           onOpenEarthView={onOpenEarthView}
+          onOpenCompare={onOpenCompare}
           onOpenAlignment={onOpenAlignment}
           onOpenVerticalAlignment={onOpenVerticalAlignment}
           onOpenSubdivision={onOpenSubdivision}

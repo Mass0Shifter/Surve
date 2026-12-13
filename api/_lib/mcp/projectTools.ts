@@ -8,6 +8,7 @@ import { NSURV_BUNDLE_VERSION, type NSurveyBundle } from '../../../src/engine/st
 import { groupPointsIntoFeatures, pointsOnlyUsedBy, sanitizeFeatures } from '../../../src/engine/features/siteFeatures.js';
 import { featureSchema, featureKindSchema, pointRoleSchema, toFeature, checkFeatureRefs, featureReport } from './featureSchema.js';
 import { computeParcel } from '../../../src/engine/cogo.js';
+import { compareProjects, DEFAULT_TOLERANCE } from '../../../src/engine/compare/projectCompare.js';
 
 /**
  * Tools that work on the user's cloud project library (table public.projects,
@@ -355,6 +356,53 @@ export function registerProjectTools(server: McpServer, auth: McpAuth): void {
     });
     if (saved.isError) return saved;
     return ok(report, 'Saved. The app picks this up on its next sync.');
+  }));
+
+  const compareSide = z.object({
+    projectId: z.string().optional().describe('A project in the cloud library'),
+    title: z.string().optional(),
+    points: z.array(pointSchema).optional(),
+    parcels: z.array(parcelSchema).optional(),
+    features: z.array(featureSchema).optional()
+  }).describe('Either projectId, or inline points/parcels/features');
+
+  server.registerTool('compare_projects', {
+    title: 'Compare two surveys',
+    description: 'Compare project A (reference) with project B, e.g. a re-survey or new GPS readings of the same land. Beacons are matched by id (case-insensitive) plus optional manual pairs. Returns per-beacon ΔN/ΔE (B − A), shift, bearing, ΔRL, a translation-only fit and a 4-parameter Helmert fit with residuals, a classification ("no significant change", "consistent shift", "shift + rotation/scale" or "inconsistent: check individual beacons"), plot area/perimeter changes, feature footprint changes and flags (shift > 3× median, area change > 1%). Read only.',
+    inputSchema: {
+      a: compareSide,
+      b: compareSide,
+      tolerance: z.number().positive().default(DEFAULT_TOLERANCE).describe('Metres; default 0.10'),
+      pairs: z.record(z.string(), z.string()).optional().describe('Manual pairs: A point id → B point id'),
+      detail: z.enum(['summary', 'full']).default('full')
+    },
+    annotations: RO
+  }, safe(async ({ a, b, tolerance, pairs, detail }) => {
+    const side = async (x: z.infer<typeof compareSide>) => {
+      if (x.projectId) {
+        const row = await load(x.projectId);
+        return { title: x.title ?? row.title, points: row.bundle!.points ?? [], parcels: row.bundle!.parcels ?? [], features: featuresOf(row.bundle!) };
+      }
+      if (!x.points?.length) throw new Error('Each side needs a projectId or points.');
+      return {
+        title: x.title ?? '',
+        points: x.points as CoordinatePoint[],
+        parcels: (x.parcels ?? []).map(p => ({ ...p, id: p.id ?? p.plotNumber })) as Parcel[],
+        features: (() => { const ids = new Set<string>(); return (x.features ?? []).map(f => { const t = toFeature(f, ids); ids.add(t.id); return t; }); })()
+      };
+    };
+    const [A, B] = await Promise.all([side(a), side(b)]);
+    const c = compareProjects(A, B, { tolerance, pairs });
+    const r3 = (v: number | null | undefined) => (v == null ? null : Math.round(v * 1000) / 1000);
+    const out = {
+      a: A.title, b: B.title, tolerance, classification: c.classification, verdict: c.verdict,
+      summary: { ...c.summary, rmsShift: r3(c.summary.rmsShift), maxShift: r3(c.summary.maxShift), medianShift: r3(c.summary.medianShift), meanDN: r3(c.summary.meanDN), meanDE: r3(c.summary.meanDE) },
+      translationFit: c.translation, helmertFit: c.helmert, flags: c.flags,
+      plots: c.parcels.map(p => ({ plot: p.plot, areaA: r3(p.areaA), areaB: r3(p.areaB), dArea: r3(p.dArea), dAreaPct: r3(p.dAreaPct), dPerimeter: r3(p.dPerimeter), movedBeacons: p.movedVertices, beaconListChanged: p.vertexListChanged, flagged: p.flagged })),
+      features: c.features,
+      ...(detail === 'full' ? { beacons: c.points.map(p => ({ a: p.idA, b: p.idB, dN: r3(p.dN), dE: r3(p.dE), shift: r3(p.shift), bearing: p.bearingDms, dRL: r3(p.dRL), residualShiftOnly: r3(p.residualTranslation), residualHelmert: r3(p.residualHelmert), withinTolerance: p.withinTolerance, flagged: p.flagged })) } : {})
+    };
+    return ok(out);
   }));
 
   server.registerTool('delete_project', {

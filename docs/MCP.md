@@ -34,7 +34,7 @@ Users see and revoke connected apps in **Profile → Connected AI apps** (`Conne
 4. Vercel needs only the env vars it already has: `SUPABASE_URL` (or `VITE_SUPABASE_URL`), `VITE_SUPABASE_ANON_KEY`
    (or `SUPABASE_ANON_KEY`) and `APP_URL`.
 
-## Tools (44)
+## Tools (45)
 
 | Group | Tools | Plan |
 | --- | --- | --- |
@@ -46,7 +46,16 @@ Users see and revoke connected apps in **Profile → Connected AI apps** (`Conne
 | Exports | `export_cad` (DXF, AutoCAD script, TDP script), `generate_plan_pdf` (Title Deed Plan, coordinate schedule) | Pro / Firm |
 | Cloud projects | `list_projects`, `get_project`, `create_project`, `update_project_details`, `upsert_points`, `upsert_parcels`, `delete_points`, `delete_parcels`, `delete_project` | all |
 | Site features | `upsert_features`, `delete_features`, `group_points_into_features` (dry run by default) | all |
+| Compare | `compare_projects` (two surveys of the same land: per-beacon ΔN/ΔE, shift fits, plot and feature changes; read only) | all |
 | Sharing (migration 0003) | `share_project`, `list_collaborators`, `remove_collaborator`, `set_link_access`, `create_share_link`, `list_share_links`, `revoke_share_link`, `list_access_requests`, `decide_access_request` | all |
+
+**Compare Studio.** `compare_projects` takes two projects (ids or inline data). Beacons are matched by id
+(case-insensitive, trimmed) plus optional manual `pairs`; detail points are compared through their features. It fits a
+translation and a 4-parameter Helmert and classifies the result: "no significant change", "consistent shift" (a
+datum/control offset), "shift + rotation/scale" (orientation or setup) or "inconsistent: check individual beacons".
+Deltas are B − A; plot areas use the vertex order as entered. Flags: shift > 3× median, area change > 1%, changed
+beacon lists, beacons or plots only in one project. Compare links (`create_share_link` with `kind: "compare"`) show
+the same report on `/view/`.
 
 **Sharing.** Projects can be shared with people by email as Viewer or Editor (an invite to an email with no account
 waits until they sign up), and through read-only view links at `/view/<token>`. A project's general access
